@@ -154,7 +154,6 @@ header {
    reaches the tip as a property: the tip opens on hover and stays hidden unless the label is cut */
 
 /* VS Code names its own colours in camel case, and a webview hands them to the page */
-/* stylelint-disable custom-property-pattern */
 .tip {
   --tip-display: none;
 
@@ -178,7 +177,6 @@ header {
     display: var(--tip-display);
   }
 }
-/* stylelint-enable custom-property-pattern */
 
 .voice-picker > .tip {
   position-area: top span-left;

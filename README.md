@@ -81,7 +81,7 @@ pick.
 
 Cue names are letters, digits, `_` and `-`, scoped to their card. The CLI fails on an empty script and warns
 when a marker has no `data-cue` element or the reverse. Relative paths resolve from where you ran it, so
-`<repo>/node_modules/.bin/tsx <repo>/src/cli/narrate.ts page.html` works from anywhere, resolving paths from the current folder. Keep the authored page as `page.src.html` and
+`<repo>/node_modules/.bin/tsx --tsconfig <repo>/tsconfig.json <repo>/src/cli/narrate.ts page.html` works from anywhere, resolving paths from the current folder. Keep the authored page as `page.src.html` and
 narrate into `page.html`: the embedded audio (about 8 KB per spoken second) makes the output hard to diff.
 
 ## The extension

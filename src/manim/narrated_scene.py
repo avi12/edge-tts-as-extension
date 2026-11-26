@@ -1,4 +1,4 @@
-"""Time a Manim scene to a narration clip exported by `pnpm narrate --export <dir>`.
+"""Time a Manim scene to a narration clip exported by `bun run narrate --export <dir>`.
 
 The export writes `NN-slug.mp3` beside `NN-slug.json`:
     { "duration": s, "text": ..., "words": [[s, charStart, charLength], ...], "cues": [[name, s, charStart], ...] }

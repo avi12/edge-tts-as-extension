@@ -1,6 +1,6 @@
 // Dev loop that never closes the window: builds the extension, opens one isolated browser with it
 // loaded, then rebuilds and reloads the extension in place on every save
-// Usage: pnpm dev:edge [--url <page>] [--browser <path to the exe>]
+// Usage: bun run dev:edge [--url <page>] [--browser <path to the exe>]
 import { launchBrowser, stopBrowser } from "./dev/browser";
 import { waitForDebugPort } from "./dev/cdp";
 import { enableDeveloperMode } from "./dev/developer-mode";

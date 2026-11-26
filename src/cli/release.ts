@@ -1,4 +1,4 @@
-// Usage: pnpm release [--notes <file>] [--draft]
+// Usage: bun run release [--notes <file>] [--draft]
 // Builds the extension, zips it, signs a .crx with the key in keys/, and creates the GitHub release
 // with both attached. The version comes from package.json, the tag is v<version>.
 //

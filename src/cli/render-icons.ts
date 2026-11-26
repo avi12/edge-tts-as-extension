@@ -1,4 +1,4 @@
-// Usage: pnpm icons
+// Usage: bun run icons
 // Renders the extension icon SVGs into the PNG sizes Edge uses: the manifest icons WXT picks up from
 // public/icon (16 toolbar, 32 Windows, 48 extensions page, 128 install dialog) and the 300 px Partner Center logo
 

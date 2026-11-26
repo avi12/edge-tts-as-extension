@@ -5,12 +5,12 @@ Issues and pull requests are welcome.
 ## Running it
 
 ```sh
-pnpm install
-pnpm dev:edge       # builds, opens one isolated browser, reloads the extension in place on every save
-pnpm check          # compile, svelte-check, lint, tests - about 13 seconds
+bun install
+bun run dev:edge       # builds, opens one isolated browser, reloads the extension in place on every save
+bun run check          # compile, svelte-check, lint, tests - about 13 seconds
 ```
 
-`pnpm check` has to pass before a pull request. `LIVE=1 pnpm test` additionally hits the real Read Aloud
+`bun run check` has to pass before a pull request. `LIVE=1 bun run test` additionally hits the real Read Aloud
 service, which is worth running when you touch anything under `src/lib/edge-tts/`.
 
 ## House rules

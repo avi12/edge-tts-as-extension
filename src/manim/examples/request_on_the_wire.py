@@ -1,6 +1,6 @@
 """One Edge TTS request on the wire, timed to its narration.
 
-    pnpm narrate demo.html --out demo.narrated.html --export clips
+    bun run narrate demo.html --out demo.narrated.html --export clips
     NARRATION_CLIP=clips/01-here-is-one-request-on-the-wire-first-th.json \
         manim -qm src/manim/examples/request_on_the_wire.py RequestOnTheWire
 

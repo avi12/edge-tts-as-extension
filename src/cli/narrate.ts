@@ -1,4 +1,4 @@
-// Usage: pnpm narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]
+// Usage: bun run narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]
 // Synthesizes every data-narrate script in an artifact page with Edge's neural voices and embeds the
 // audio, word timings and the narration runtime, so the page narrates itself in any browser.
 // --export also writes each clip as mp3 + timings JSON (for timing a Manim video to the voice)
@@ -29,7 +29,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-const USAGE = "Usage: pnpm narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]";
+const USAGE = "Usage: bun run narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]";
 // A flag arrives as text, and out of range is a mistake worth stopping for
 const rateFlagSchema = z.coerce.number().pipe(rateSchema);
 // Ours: markers that are invisible in the page and let a re-run replace exactly what the last run
@@ -167,9 +167,8 @@ function embedNarration({ html, data, runtime }: {
   return `${html.replace(EXISTING_BLOCK, "").trimEnd()}\n${block}\n`;
 }
 
-// pnpm --dir runs scripts in the repo, INIT_CWD is where the caller ran it
 function resolveFromCaller(file: string) {
-  return path.resolve(process.env.INIT_CWD ?? process.cwd(), file);
+  return path.resolve(file);
 }
 
 async function main() {

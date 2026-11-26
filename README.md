@@ -34,9 +34,9 @@ extension. Give each card a spoken script, with `[[cue]]` markers right before t
 ```
 
 ```sh
-pnpm narrate page.src.html --out page.html   # embeds mp3 audio, word and cue timings and the runtime
-pnpm narrate page.html --voice en-GB-SoniaNeural --rate 1.1   # in place; re-running replaces its own block
-pnpm narrate page.html --export clips    # also writes NN-slug.mp3 + timings JSON per card, for Manim
+bun run narrate page.src.html --out page.html   # embeds mp3 audio, word and cue timings and the runtime
+bun run narrate page.html --voice en-GB-SoniaNeural --rate 1.1   # in place; re-running replaces its own block
+bun run narrate page.html --export clips    # also writes NN-slug.mp3 + timings JSON per card, for Manim
 ```
 
 The embedded runtime (`src/narration-runtime/`, about 75 KB with its Svelte UI) adds a play button to each narrated card and a
@@ -69,7 +69,7 @@ scripts and starts the runtime itself, live only. Such a page has no recording, 
 stays a silent (complete) page.
 
 An app that embeds narrated pages can let the listener pick any voice, the way the popup does. Run
-`pnpm build:host <dir>`: it writes `narration-runtime.js` (the runtime, to embed in place of the one in a page's
+`bun run build:host <dir>`: it writes `narration-runtime.js` (the runtime, to embed in place of the one in a page's
 block) and `narration-service.mjs` (a Node module whose `listVoices()` and `recordVoice({ text, voice })` reach
 the speech service). Before the runtime starts, the page sets `globalThis.narrationHost` to
 `{ listVoices, getVoice, setVoice, record }` (`src/lib/narration-host.ts`), each a promise its app answers with
@@ -81,15 +81,15 @@ pick.
 
 Cue names are letters, digits, `_` and `-`, scoped to their card. The CLI fails on an empty script and warns
 when a marker has no `data-cue` element or the reverse. Relative paths resolve from where you ran it, so
-`pnpm --dir <repo> narrate page.html` works from anywhere. Keep the authored page as `page.src.html` and
+`<repo>/node_modules/.bin/tsx <repo>/src/cli/narrate.ts page.html` works from anywhere, resolving paths from the current folder. Keep the authored page as `page.src.html` and
 narrate into `page.html`: the embedded audio (about 8 KB per spoken second) makes the output hard to diff.
 
 ## The extension
 
 ```sh
-pnpm install
-pnpm build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked
-pnpm dev            # opens a Chrome with the extension and hot reload
+bun install
+bun run build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked
+bun run dev            # opens a Chrome with the extension and hot reload
 ```
 
 - **Popup** - paste text, pick a voice and speed, press *Read aloud*. *Match the text's language* swaps in a voice
@@ -117,9 +117,9 @@ pnpm dev            # opens a Chrome with the extension and hot reload
 ## Tests
 
 ```sh
-pnpm test           # unit tests
-LIVE=1 pnpm test    # also hits the real service
-pnpm check          # compile, svelte-check, lint, tests
+bun run test           # unit tests
+LIVE=1 bun run test    # also hits the real service
+bun run check          # compile, svelte-check, lint, tests
 ```
 
 ## Caveat

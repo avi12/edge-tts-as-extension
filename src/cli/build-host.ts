@@ -1,4 +1,4 @@
-// Usage: pnpm build:host <dir>
+// Usage: bun run build:host <dir>
 // Writes what an app needs to host narrated pages: the narration runtime it embeds in each page
 // (narration-runtime.js) and the Node module that lists voices and records clips (narration-service.mjs)
 
@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const USAGE = "Usage: pnpm build:host <dir>";
+const USAGE = "Usage: bun run build:host <dir>";
 const SERVICE_ENTRY = path.join(import.meta.dirname, "..", "narration-host", "service.ts");
 const RUNTIME_FILE = "narration-runtime.js";
 const SERVICE_FILE = "narration-service.mjs";
@@ -22,8 +22,7 @@ async function main() {
     throw new Error(USAGE);
   }
 
-  // pnpm --dir runs scripts in the repo, INIT_CWD is where the caller ran it
-  const directory = path.resolve(process.env.INIT_CWD ?? process.cwd(), directoryArgument);
+  const directory = path.resolve(directoryArgument);
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, RUNTIME_FILE), await bundleRuntime());
   await build({

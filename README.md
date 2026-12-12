@@ -89,7 +89,7 @@ narrate into `page.html`: the embedded audio (about 8 KB per spoken second) make
 ```sh
 bun install
 bun run build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked
-bun run dev            # opens a Chrome with the extension and hot reload
+bun run dev            # opens a Chrome with the extension and hot swaps every save
 ```
 
 - **Popup** - paste text, pick a voice and speed, press *Read aloud*. *Match the text's language* swaps in a voice

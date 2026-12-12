@@ -1,0 +1,7 @@
+# The shared dev server's settings (ext-dev-server); everything else keeps its default
+output-directory = ".output"
+output-template = "{browser}-mv{manifest-version}-dev"
+
+[ports]
+chrome = 9223
+edge = 9223

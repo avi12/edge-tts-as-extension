@@ -6,7 +6,7 @@ Issues and pull requests are welcome.
 
 ```sh
 bun install
-bun run dev:edge       # builds, opens one isolated browser, reloads the extension in place on every save
+bun run dev:edge       # builds, opens one isolated browser (ext-dev-server) and hot swaps every save into it
 bun run check          # compile, svelte-check, lint, tests - about 13 seconds
 ```
 

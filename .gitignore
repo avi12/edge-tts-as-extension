@@ -20,3 +20,4 @@ __pycache__/
 .verify/
 .eslintcache
 .svelte-check/
+user-profiles/

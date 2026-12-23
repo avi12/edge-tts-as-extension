@@ -1,4 +1,4 @@
-import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "wxt";
 
 // WXT defaults to entrypoints at the repo root and public/ beside them; keeping everything under src/
@@ -8,12 +8,7 @@ export default defineConfig({
   srcDir: "src",
   publicDir: "src/public",
   vite: ({ mode }) => ({
-    plugins: [
-      svelte({
-        configFile: false,
-        preprocess: [vitePreprocess()]
-      })
-    ],
+    plugins: [svelte({ configFile: false })],
     // Without "browser" Svelte resolves to its server build, and without the mode it ships its development checks
     resolve: {
       conditions: ["browser", mode]

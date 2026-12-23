@@ -18,6 +18,6 @@ media/
 __pycache__/
 
 .verify/
-.eslintcache
+.dev-logs/
 .svelte-check/
 user-profiles/

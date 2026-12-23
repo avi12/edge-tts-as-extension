@@ -24,18 +24,41 @@ export function getVoiceLabel(voice: Voice) {
   return [getVoiceName(voice), getVoiceProvider(voice.ShortName), voice.LocaleName, voice.Gender].join(" · ");
 }
 
+// LocaleName is a language with its region behind it, "English (United States)" - or bare, "Catalan"
+const LANGUAGE_AND_REGION = /^(?<language>.+?)(?: \((?<region>.+)\))?$/;
+
+export function getLanguageName(voice: Voice) {
+  return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.language ?? voice.LocaleName;
+}
+
+// The whole LocaleName when it has no region: "Catalan", "Any language"
+export function getRegionName(voice: Voice) {
+  return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.region ?? voice.LocaleName;
+}
+
+// Enough beside voices of the same company and language
+export function getShortVoiceLabel(voice: Voice) {
+  return [getVoiceName(voice), getRegionName(voice), voice.Gender].join(" · ");
+}
+
 const WORD_GAPS = /[^\p{L}\p{N}]+/u;
 
 function splitWords(text: string) {
   return text.toLowerCase().split(WORD_GAPS).filter(Boolean);
 }
 
-// The voices whose label or locale has a word starting with each word typed, in any order: "goo male" finds
-// Google's male voices, and only those
+// Whether each word typed starts a word of the text, in any order
+export function matchesQuery({ text, query }: { text: string; query: string }) {
+  const words = splitWords(text);
+  return splitWords(query).every(typedWord => words.some(word => word.startsWith(typedWord)));
+}
+
+// By label or locale: "goo male" finds Google's male voices, and only those
 export function searchVoices({ voices, query }: { voices: Voice[]; query: string }) {
-  const typedWords = splitWords(query);
-  return voices.filter(voice => {
-    const voiceWords = splitWords(`${getVoiceLabel(voice)} ${voice.Locale}`);
-    return typedWords.every(typedWord => voiceWords.some(voiceWord => voiceWord.startsWith(typedWord)));
-  });
+  return voices.filter(voice =>
+    matchesQuery({
+      text: `${getVoiceLabel(voice)} ${voice.Locale}`,
+      query
+    })
+  );
 }

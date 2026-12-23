@@ -1,5 +1,5 @@
 import { LOCALE_SEPARATOR } from "@/lib/edge-tts/constants";
-import type { Voice } from "@/lib/edge-tts/voice-list";
+import type { Voice, VoiceGender } from "@/lib/edge-tts/voice-list";
 
 import { getVoiceProvider } from "./voice-provider";
 
@@ -70,7 +70,7 @@ export function getLanguage(locale: string) {
 }
 
 // A bare language means its main region, e.g. fr is fr-FR and he is he-IL
-function getLikelyLocale(locale: string) {
+export function getLikelyLocale(locale: string) {
   if (!LANGUAGE_TAG.test(locale)) {
     return locale;
   }
@@ -88,9 +88,36 @@ export function isFluent({ voice, locale }: { voice: Voice; locale: string }) {
   return voiceLanguage === ANY_LANGUAGE || voiceLanguage === getLanguage(locale);
 }
 
-// Keeps the preferred voice when it already speaks the language, otherwise the closest voice that does:
-// the exact locale asked for first, then the preferred voice's gender. Always one of the same provider's, so a
-// text never goes to a company the listener did not pick
+// The exact locale asked for first, then the gender
+export function findClosestVoice({
+  voices,
+  locale,
+  gender
+}: {
+  voices: Voice[];
+  locale: string;
+  gender: VoiceGender | undefined;
+}) {
+  const likelyLocale = getLikelyLocale(locale).toLowerCase();
+
+  function isExactLocale(voice: Voice) {
+    return voice.Locale.toLowerCase() === likelyLocale;
+  }
+
+  function isSameGender(voice: Voice) {
+    return voice.Gender === gender;
+  }
+
+  return (
+    voices.find(voice => isExactLocale(voice) && isSameGender(voice)) ??
+    voices.find(isExactLocale) ??
+    voices.find(isSameGender) ??
+    voices[0]
+  );
+}
+
+// Keeps the preferred voice when it already speaks the language, otherwise the closest voice that does. Always one
+// of the same provider's, so a text never goes to a company the listener did not pick
 export function pickVoice({
   voices,
   locale,
@@ -101,7 +128,6 @@ export function pickVoice({
   preferredVoice: string;
 }) {
   const provider = getVoiceProvider(preferredVoice);
-  const likelyLocale = getLikelyLocale(locale).toLowerCase();
   const preferred = findVoice({
     voices,
     shortName: preferredVoice
@@ -116,14 +142,6 @@ export function pickVoice({
     return preferredVoice;
   }
 
-  function isExactLocale(voice: Voice) {
-    return voice.Locale.toLowerCase() === likelyLocale;
-  }
-
-  function isSameGender(voice: Voice) {
-    return voice.Gender === preferred?.Gender;
-  }
-
   const fluentVoices = voices.filter(
     voice =>
       getVoiceProvider(voice.ShortName) === provider &&
@@ -132,10 +150,10 @@ export function pickVoice({
         locale
       })
   );
-  const bestVoice =
-    fluentVoices.find(voice => isExactLocale(voice) && isSameGender(voice)) ??
-    fluentVoices.find(isExactLocale) ??
-    fluentVoices.find(isSameGender) ??
-    fluentVoices[0];
-  return bestVoice?.ShortName ?? preferredVoice;
+  const closestVoice = findClosestVoice({
+    voices: fluentVoices,
+    locale,
+    gender: preferred?.Gender
+  });
+  return closestVoice?.ShortName ?? preferredVoice;
 }

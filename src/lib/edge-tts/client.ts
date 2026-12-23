@@ -78,8 +78,10 @@ async function synthesizeOnce({
   outputFormat,
   openSocket = url => new WebSocket(url)
 }: SynthesizeOptions) {
+  const url = await createSynthesizeUrl();
+  // After the wait, or a stop during it would leave a socket nothing closes until all the audio is in
   signal?.throwIfAborted();
-  const socket = openSocket(await createSynthesizeUrl());
+  const socket = openSocket(url);
   socket.binaryType = SOCKET_BINARY_TYPE;
 
   const { promise, resolve, reject } = Promise.withResolvers<void>();

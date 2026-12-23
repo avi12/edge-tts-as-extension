@@ -75,4 +75,12 @@ describe("synthesize retries", () => {
     await expect(result).rejects.toThrow();
     expect(state.opened).toBe(0);
   });
+
+  it("opens no connection when aborted while it is getting ready", async () => {
+    const controller = new AbortController();
+    const { state, result } = requestWithRefusals({ signal: controller.signal });
+    controller.abort();
+    await expect(result).rejects.toThrow();
+    expect(state.opened).toBe(0);
+  });
 });

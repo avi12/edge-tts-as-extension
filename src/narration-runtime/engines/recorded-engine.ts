@@ -1,29 +1,17 @@
+import { DomExceptionName, getErrorMessage, isDomException } from "@/lib/errors";
 import type { NarrationClip } from "@/lib/narration/narration-clip";
-import type { SpeakingState } from "@/lib/player/player-state";
-import { PlayerStatus } from "@/lib/player/player-vocabulary";
+import { findSpokenWord, findWordTime } from "@/lib/narration/words";
+import { IDLE_STATE, PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import type { NarrationEngine, ReportState } from "./engine";
 
-// Setting src runs the media element load algorithm, which rejects the play promise still in flight with
-// this name - an interruption, not a failure to report
-// https://html.spec.whatwg.org/multipage/media.html#media-load-algorithm
-const ABORT_ERROR = "AbortError";
-
-function getSpokenWord({ clip, seconds }: { clip: NarrationClip; seconds: number }) {
-  let spokenWord: SpeakingState["word"] = null;
-  for (const [time, start, length] of clip.words) {
-    const isAhead = time > seconds;
-    if (isAhead) {
-      break;
-    }
-
-    spokenWord = {
-      start,
-      length
-    };
-  }
-
-  return spokenWord;
+// The media element events that move a reading along
+// https://html.spec.whatwg.org/multipage/media.html#mediaevents
+enum AudioEvent {
+  PLAYING = "playing",
+  PAUSE = "pause",
+  SEEKED = "seeked",
+  ENDED = "ended"
 }
 
 // Plays the audio the narrate CLI embedded in the page - works in any browser
@@ -45,16 +33,21 @@ export function createRecordedEngine(reportState: ReportState) {
     }
 
     reportState({
+      ...IDLE_STATE,
       status,
       text: clip.text,
-      word: getSpokenWord({
-        clip,
+      word: findSpokenWord({
+        words: clip.words,
         seconds: elAudio.currentTime
       }),
       error,
-      voice: clip.voice,
-      source: null
+      voice: clip.voice
     });
+  }
+
+  function changeStatus(newStatus: PlayerStatus) {
+    status = newStatus;
+    report();
   }
 
   function followAudio() {
@@ -65,78 +58,73 @@ export function createRecordedEngine(reportState: ReportState) {
     }
   }
 
-  async function start() {
+  async function startPlayback() {
     playRequest += 1;
     const thisPlayRequest = playRequest;
-    await elAudio.play().catch((playError: unknown) => {
+    try {
+      await elAudio.play();
+    } catch (playError) {
       const isReplacedByNewerPlay = thisPlayRequest !== playRequest;
-      const isInterrupted = playError instanceof DOMException && playError.name === ABORT_ERROR;
+      const isInterrupted = isDomException({
+        error: playError,
+        name: DomExceptionName.ABORT
+      });
       const isStale = isReplacedByNewerPlay || isInterrupted;
       if (isStale) {
         return;
       }
 
-      error = playError instanceof Error ? playError.message : String(playError);
-      status = PlayerStatus.ERROR;
-      report();
-    });
+      error = getErrorMessage(playError);
+      changeStatus(PlayerStatus.ERROR);
+    }
   }
 
-  elAudio.addEventListener("playing", () => {
+  elAudio.addEventListener(AudioEvent.PLAYING, () => {
     status = PlayerStatus.PLAYING;
     cancelAnimationFrame(frameRequest);
     followAudio();
   });
-  elAudio.addEventListener("pause", () => {
-    if (elAudio.ended) {
-      return;
+  elAudio.addEventListener(AudioEvent.PAUSE, () => {
+    if (!elAudio.ended) {
+      changeStatus(PlayerStatus.PAUSED);
     }
-
-    if (!clip) {
-      return;
-    }
-
-    status = PlayerStatus.PAUSED;
-    report();
   });
-  elAudio.addEventListener("seeked", report);
-  elAudio.addEventListener("ended", () => {
-    status = PlayerStatus.FINISHED;
-    report();
-  });
-
-  function findWordTime(start: number) {
-    return clip?.words.find(([, wordStart]) => wordStart >= start)?.[0] ?? null;
-  }
+  elAudio.addEventListener(AudioEvent.SEEKED, report);
+  elAudio.addEventListener(AudioEvent.ENDED, () => changeStatus(PlayerStatus.FINISHED));
 
   // A clip in another voice says the same text, so a switch picks it up at the word the last one was on.
   // A position set before the audio loads becomes where it starts playing
   // https://html.spec.whatwg.org/multipage/media.html#default-playback-start-position
-  async function playFrom({ nextClip, start: startText }: { nextClip: NarrationClip; start: number }) {
+  async function playFrom({ nextClip, start }: { nextClip: NarrationClip; start: number }) {
     cancelAnimationFrame(frameRequest);
     clip = nextClip;
     error = null;
-    status = PlayerStatus.LOADING;
-    elAudio.src = nextClip.audio;
-    elAudio.currentTime = findWordTime(startText) ?? 0;
-    report();
-    await start();
+    elAudio.src = clip.audio;
+    elAudio.currentTime =
+      findWordTime({
+        words: clip.words,
+        start
+      }) ?? 0;
+    changeStatus(PlayerStatus.LOADING);
+    await startPlayback();
   }
 
   const engine: NarrationEngine = {
-    async play(nextClip) {
-      await playFrom({
+    play: nextClip =>
+      playFrom({
         nextClip,
         start: 0
-      });
-    },
+      }),
     async pause() {
       elAudio.pause();
     },
-    resume: start,
-    async seek(startText) {
-      const wordTime = findWordTime(startText);
-      if (wordTime === null) {
+    resume: startPlayback,
+    async seek(start) {
+      const wordTime = findWordTime({
+        words: clip?.words ?? [],
+        start
+      });
+      if (wordTime === undefined) {
         return;
       }
 
@@ -145,7 +133,6 @@ export function createRecordedEngine(reportState: ReportState) {
     async stop() {
       clip = null;
       status = PlayerStatus.IDLE;
-      cancelAnimationFrame(frameRequest);
       elAudio.pause();
     }
   };

@@ -2,7 +2,7 @@ import { NARRATED_SITES } from "@/lib/narration/narrated-sites";
 import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-bridge";
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 
-// Every site a narrated page lives on - the list is in lib/narrated-sites.ts. This script carries a
+// Every site a narrated page lives on - the list is in lib/narration/narrated-sites.ts. This script carries a
 // page's requests to the background and the player's state back, and validates neither: the
 // background zod-checks what a page asks for, which keeps zod out of every artifact frame
 //

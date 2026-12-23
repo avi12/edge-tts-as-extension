@@ -3,8 +3,8 @@ import { mount } from "svelte";
 import type { PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import CardOverlay from "./CardOverlay.svelte";
-import type { PanelAction } from "./panel-action";
 import TourPanel from "./TourPanel.svelte";
+import { type PanelAction, UiAttribute } from "./ui-vocabulary";
 
 import overlayCss from "./overlay.css?raw";
 import pageCss from "./page.css?raw";
@@ -18,16 +18,20 @@ const SHADOW_MODE = "open";
 // The overlay's frame and button are absolutely positioned, and only an ancestor whose position is not
 // static forms their containing block - static being position's initial value
 // https://developer.mozilla.org/docs/Web/CSS/CSS_display/Containing_block
-const STATIC_POSITION = "static";
-const RELATIVE_POSITION = "relative";
-// Ours: page.css places and themes both hosts by this attribute
-const HOST_ATTRIBUTE = "data-narration-host";
-// Ours, and private to the panel's shadow tree - not part of the contract pages author against
-const WORD_START_ATTRIBUTE = "data-start";
+enum CssPosition {
+  STATIC = "static",
+  RELATIVE = "relative"
+}
 
 enum HostKind {
   OVERLAY = "overlay",
   PANEL = "panel"
+}
+
+function createSheet(css: string) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  return sheet;
 }
 
 // The components carry no styles of their own: Svelte would put them in the document's head, which no
@@ -35,11 +39,9 @@ enum HostKind {
 // https://developer.mozilla.org/docs/Web/API/CSSStyleSheet/replaceSync
 function createShadowHost({ css, kind }: { css: string; kind: HostKind }) {
   const elHost = document.createElement("span");
-  elHost.setAttribute(HOST_ATTRIBUTE, kind);
+  elHost.setAttribute(UiAttribute.HOST, kind);
   const shadowRoot = elHost.attachShadow({ mode: SHADOW_MODE });
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(themeCss + css);
-  shadowRoot.adoptedStyleSheets = [sheet];
+  shadowRoot.adoptedStyleSheets = [createSheet(themeCss + css)];
   return {
     elHost,
     shadowRoot
@@ -51,9 +53,9 @@ export function createCardOverlay({ elCard, onPlay }: { elCard: HTMLElement; onP
     css: overlayCss,
     kind: HostKind.OVERLAY
   });
-  const isStaticallyPositioned = getComputedStyle(elCard).position === STATIC_POSITION;
+  const isStaticallyPositioned = getComputedStyle(elCard).position === CssPosition.STATIC;
   if (isStaticallyPositioned) {
-    elCard.style.position = RELATIVE_POSITION;
+    elCard.style.position = CssPosition.RELATIVE;
   }
 
   mount(CardOverlay, {
@@ -66,7 +68,7 @@ export function createCardOverlay({ elCard, onPlay }: { elCard: HTMLElement; onP
 
   return {
     setStatus(status: PlayerStatus) {
-      elHost.dataset.status = status;
+      elHost.setAttribute(UiAttribute.STATUS, status);
     }
   };
 }
@@ -95,21 +97,19 @@ export function createTourPanel({
     }
   });
 
-  // One listener on the root rather than one per word: the subtitle is rewritten on every spoken word
+  // One listener on the root rather than one per word
   shadowRoot.addEventListener("click", async event => {
-    const elWord = event.target instanceof Element ? event.target.closest(`[${WORD_START_ATTRIBUTE}]`) : null;
+    const elWord = event.target instanceof Element ? event.target.closest(`[${UiAttribute.WORD_START}]`) : null;
     if (!elWord) {
       return;
     }
 
-    await onSeek(Number(elWord.getAttribute(WORD_START_ATTRIBUTE)));
+    await onSeek(Number(elWord.getAttribute(UiAttribute.WORD_START)));
   });
   document.body.append(elHost);
-  const pageSheet = new CSSStyleSheet();
-  pageSheet.replaceSync(pageCss);
   // Appended, never assigned, so a page that adopted sheets of its own keeps them
   // https://developer.mozilla.org/docs/Web/API/Document/adoptedStyleSheets
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, pageSheet];
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, createSheet(pageCss)];
 
   return { render: panel.render };
 }

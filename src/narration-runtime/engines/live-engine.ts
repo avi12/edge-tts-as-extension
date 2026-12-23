@@ -1,32 +1,33 @@
 import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-bridge";
+import type { NarrationClip } from "@/lib/narration/narration-clip";
 import type { SpeakingState } from "@/lib/player/player-state";
-import { Command, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
+import { Command, IDLE_STATE, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import type { NarrationEngine, ReportState } from "./engine";
 
 // Speaks through the Edge Read Aloud extension when it is installed, in the voice picked in its popup
 export function createLiveEngine(reportState: ReportState) {
   let isAvailable = false;
-  let speakingText: string | null = null;
-  let fullText = "";
-  // What the card asks for: a pinned voice by name, or the language it declared. A card that asks for
-  // neither is read by the voice picked in the popup, whatever language that voice speaks
-  let pinnedVoice: string | undefined;
-  let declaredLanguage: string | undefined;
+  let clip: NarrationClip | null = null;
   // The player cannot seek, so a jump re-speaks the text from that word and positions are shifted back
+  let spokenText = "";
   let spokenOffset = 0;
   // Late states for a card this page already left are not a takeover
   const sentTexts = new Set<string>();
 
+  function markAvailable() {
+    isAvailable = true;
+  }
+
   function followPlayer(state: SpeakingState) {
-    if (speakingText === null) {
+    if (!clip) {
       return;
     }
 
-    if (state.text === speakingText) {
+    if (state.text === spokenText) {
       reportState({
         ...state,
-        text: fullText,
+        text: clip.text,
         word: state.word && {
           start: state.word.start + spokenOffset,
           length: state.word.length
@@ -39,7 +40,7 @@ export function createLiveEngine(reportState: ReportState) {
     const isPlayerBusyOrStopped = isReadingStatus(state.status) || state.status === PlayerStatus.IDLE;
     const isTakenOver = !sentTexts.has(state.text) && isPlayerBusyOrStopped;
     if (isTakenOver) {
-      speakingText = null;
+      clip = null;
       reportState({
         ...state,
         status: PlayerStatus.IDLE
@@ -50,59 +51,46 @@ export function createLiveEngine(reportState: ReportState) {
   // The bridge announces itself for a runtime that was already listening; a runtime that started
   // later asks instead, and a page with no extension is simply never answered - the one send that
   // cannot be awaited, since nothing settles it
-  narrationMessenger.onMessage(NarrationMessage.EXTENSION_READY, () => {
-    isAvailable = true;
-  });
+  narrationMessenger.onMessage(NarrationMessage.EXTENSION_READY, markAvailable);
   narrationMessenger.onMessage(NarrationMessage.PLAYER_STATE, ({ data }) => followPlayer(data));
-  void narrationMessenger.sendMessage(NarrationMessage.IS_EXTENSION_READY).then(() => {
-    isAvailable = true;
-  });
+  void narrationMessenger.sendMessage(NarrationMessage.IS_EXTENSION_READY).then(markAvailable);
 
   async function speakFrom(start: number) {
+    if (!clip) {
+      return;
+    }
+
+    spokenText = clip.text.slice(start);
     spokenOffset = start;
-    speakingText = fullText.slice(start);
-    sentTexts.add(speakingText);
+    sentTexts.add(spokenText);
+    // What the card asks for: a pinned voice by name, or the language it declared. A card that asks for
+    // neither is read by the voice picked in the popup, whatever language that voice speaks
     await narrationMessenger.sendMessage(NarrationMessage.SPEAK, {
-      text: speakingText,
-      voice: pinnedVoice,
-      locale: declaredLanguage
+      text: spokenText,
+      voice: clip.pinnedVoice ?? undefined,
+      locale: clip.declaredLanguage ?? undefined
     });
   }
 
   const engine: NarrationEngine = {
-    async play(clip) {
-      fullText = clip.text;
-      pinnedVoice = clip.pinnedVoice ?? undefined;
-      declaredLanguage = clip.declaredLanguage ?? undefined;
+    async play(nextClip) {
+      clip = nextClip;
       reportState({
+        ...IDLE_STATE,
         status: PlayerStatus.LOADING,
-        text: clip.text,
-        word: null,
-        error: null,
-        voice: null,
-        source: null
+        text: clip.text
       });
       await speakFrom(0);
     },
-    async seek(start) {
-      if (speakingText === null) {
-        return;
-      }
-
-      await speakFrom(start);
-    },
-    async pause() {
-      await narrationMessenger.sendMessage(NarrationMessage.CONTROL, Command.PAUSE);
-    },
-    async resume() {
-      await narrationMessenger.sendMessage(NarrationMessage.CONTROL, Command.RESUME);
-    },
+    seek: speakFrom,
+    pause: () => narrationMessenger.sendMessage(NarrationMessage.CONTROL, Command.PAUSE),
+    resume: () => narrationMessenger.sendMessage(NarrationMessage.CONTROL, Command.RESUME),
     async stop() {
-      if (speakingText === null) {
+      if (!clip) {
         return;
       }
 
-      speakingText = null;
+      clip = null;
       await narrationMessenger.sendMessage(NarrationMessage.CONTROL, Command.STOP);
     }
   };

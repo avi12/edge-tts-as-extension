@@ -1,21 +1,64 @@
-# Stack
-- Bun (package manager; code runs with Node)
-- WXT extension framework (Chrome MV3)
-- TypeScript everywhere (100% type safety, let TypeScript infer return types - never write them explicitly). Anything that injects elements is Svelte 5 with runes (`@wxt-dev/module-svelte`): the popup (presentational components in `src/entrypoints/popup/components/`, state and actions in `popup-state.svelte.ts`) and the narration runtime UI (`CardOverlay.svelte`, `TourPanel.svelte`, mounted into shadow roots by `narration-runtime/ui.ts`), which the narrate CLI compiles into every page with its own esbuild plugin. Components carry no `<style>`: Svelte would put it in the document head, which no shadow root reads, so each root adopts the hand-written `narration-runtime/*.css` instead. Svelte costs a narrated page 55 KB of runtime - measured, 22 KB before it and 77 KB after, of which Svelte's own client is 57 KB - which is the price of one implementation rather than two; resolving `esm-env` with the `production` condition saves 75 bytes, so there is no trim to find there. Code that injects nothing stays framework-free - the bridge content script, the engines, the message plumbing
-- The popup wears the cyberpunk skin: `src/styles/cyberpunk.css` is a vendored copy of `~/.claude/artifact-cyberpunk.css` (the source of truth - re-copy, never edit tokens here), fonts come bundled from `@fontsource` (`src/styles/fonts.css`), and `popup/style.css` `@import`s both so the cascade order lives in CSS. Build on its tokens and classes; never hardcode a color that has a token
-- TypeScript 7 (`@typescript/native` alias, gives `tsc`) side by side with TypeScript 6 (`typescript` alias of `@typescript/typescript6`, gives `tsc6`) - typescript-eslint still needs the TS 6 API; never collapse them back into one
-- All messaging goes through `@webext-core/messaging` (WXT's own recommendation) - never `browser.runtime.sendMessage`, `onMessage` or ports by hand. Two protocol maps, each keyed by an enum so no message type is ever a bare string: `src/lib/messages.ts` is the extension bus (`defineExtensionMessaging`, popup/bridge -> background -> offscreen player), `src/lib/narration-bridge.ts` the page bus (`defineCustomEventMessaging`, a narrated page <-> the bridge content script). The message type is the routing, so the background's and the player's keys stay distinct. The one exception is `browser.runtime.onMessageExternal`, which the library does not cover - other extensions keep the documented plain-object API, zod-validated on arrival
-- zod for validating loose data, and for the types of whatever crosses a boundary (messages, storage, service replies, embedded page data): the schema is written and the type is `z.infer`red beside it, never a hand-written interface. The receiver parses (`schema.parse(data)` in a message handler); a value used in place rather than as a parsed copy, e.g. a message's `sender`, is narrowed with `createGuard` (`src/lib/zod-guard.ts`). Schemas are plain `z.object`. What never leaves its module, or holds functions, stays a TypeScript type
-- vitest for tests (`LIVE=1 bun run test` also hits the real Read Aloud service)
-- Layout: `src/lib/edge-tts/*` is the Read Aloud protocol client, `src/lib/messages.ts` the message contract, `src/lib/schemas/*` the zod schemas and inferred types the extension, the CLI and the page runtime share (the runtime and the bridge content script take types from it with `import type` only - `runtime-bundle.test.ts` fails if zod reaches the runtime), `src/lib/settings.ts` the stored settings, `src/entrypoints/*` the extension's background, offscreen player and popup. `src/cli/narrate.ts` is the Node CLI that pre-renders page narration (run through `tsx`), and `src/cli/render-icons.ts` (`bun run icons`) renders `src/icon/*.svg` into the manifest PNGs in `src/public/icon/` and the 300 px store logo in `store/`. `src/cli/release.ts` (`bun run release`) builds, zips, signs a `.crx` with `keys/chrome.pem` (gitignored - generate it once with `openssl genrsa`) and creates the GitHub release with both attached. `bun run dev` / `bun run dev:edge` run the shared ext-dev-server (`devserver.toml`): it builds, opens ONE isolated browser and hot swaps every save into it - never relaunch the browser to pick a change up, and never close one you did not open. `src/narration-runtime/` is the runtime narrate bundles (esbuild) into every narrated page - keep that runtime free of zod and other heavy imports, it ships inside each artifact. `src/lib/edge-tts/node-socket.ts` is Node-only (undici headers) and stays out of the `@/lib/edge-tts` index. `src/public/` holds static files copied as-is (WXT `srcDir: "src"`, `publicDir: "src/public"`). `research/*.mjs` are Node scripts from the reverse engineering. `research/edge-microsoft-voices/*.js` is vendored Microsoft source - never lint, refactor or edit it
+# What this is
+Microsoft Edge's Read Aloud voices outside Edge, in three programs that share `src/lib/`:
 
-The user's global rules (SSOT/DRY, pure CSS over JavaScript, digestible commits on `main`) apply here too.
+| Program | Starts at | Runs in |
+| --- | --- | --- |
+| The extension | `src/entrypoints/` | Chrome (MV3): background, offscreen player, popup, two content scripts |
+| The narration runtime | `src/narration-runtime/runtime.ts` | Any browser, inside every narrated page |
+| The CLIs | `src/cli/*.ts` | Bun, on the author's machine |
+
+Every file's role is in README.md's Layout table - keep it there, not here.
+
+# Where to change what
+| To change | Go to |
+| --- | --- |
+| What is sent to or read from Microsoft | `src/lib/edge-tts/` (`constants.ts` for versions and URLs, `ssml.ts`, `protocol.ts`), then `LIVE=1 bun run test` |
+| A message inside the extension | key and signature in `src/lib/player/messages.ts`, schema in `src/lib/player/message-schemas.ts`, handler in `src/entrypoints/background/index.ts` or `src/entrypoints/offscreen/main.ts` |
+| A message between a page and the extension | `src/lib/narration/narration-bridge.ts` - frozen, see Contracts |
+| Statuses, commands | `src/lib/player/player-vocabulary.ts` |
+| A field that several schemas share (voice, locale, rate, seconds) | `src/lib/speech-fields.ts` |
+| Which voice speaks a text | `src/lib/voices/language.ts` (choice), `voice-names.ts` (display) |
+| A stored setting | `src/lib/settings.ts`, its key in `src/lib/storage-key.ts` |
+| Playback of streamed audio | `src/entrypoints/offscreen/`: `player.ts` (state), `stream-speech.ts` (requests), `audio-buffer.ts` (`MediaSource`) |
+| What happens when a card plays | `src/narration-runtime/start-narration.ts` (controller), `narrated-card.ts` (cues), `engines/` (live or recorded sound) |
+| How the tour panel or play button looks | `src/narration-runtime/ui/` |
+| What `narrate` finds, picks or embeds | `src/cli/narrate/` |
+| A site narrated pages live on | `src/lib/narration/narrated-sites.ts` |
+
+# Contracts that must not break
+Published pages carry an old copy of the runtime forever, and talk to whatever extension is installed. Changing any of these breaks them:
+- The page bus: event namespace, `NarrationMessage` values and payload shapes
+- The `data-narrat*` and `data-cue*` attributes, the `narration:cue` event, the embedded `#narration-data` JSON
+- `globalThis.narrationHost`, for apps that embed narrated pages
+- The external API other extensions call (`speak`, `pause`, `resume`, `stop`, `get-state`), storage keys, and the `narrate` flags and output
+
+Also:
+- The narration runtime and the bridge content script stay free of zod and other heavy imports: they ship inside every page, so they take types with `import type` only. `runtime-bundle.test.ts` fails if zod gets in. The runtime is about 104 KB, most of it Svelte's client
+- Components in `narration-runtime/ui/` carry no `<style>`: Svelte would put it in the document head, which no shadow root reads. Each root adopts the hand-written `ui/*.css` instead
+- `src/lib/edge-tts/node-socket.ts` is for Node and Bun only (it sets handshake headers), never imported by the extension
+- `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either
+- `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it
+
+# Stack
+- Bun is the package manager and runs the CLIs. `narrate` needs it: it reads pages with Bun's built-in `HTMLRewriter`. What `build:host` writes runs on Node
+- WXT for the extension, with Svelte 5 (runes) added through `@sveltejs/vite-plugin-svelte` in `wxt.config.ts`. Anything that injects elements is Svelte: the popup and the narration runtime's UI. Everything else stays framework-free
+- The popup builds on the tokens and classes of the cyberpunk skin; `popup/style.css` `@import`s it and the fonts, so the cascade order lives in CSS. Never hardcode a color that has a token
+- 100% type safety, checked by tsrs (never `tsc`; Bun only strips types). `typescript` is the TypeScript 6 alias that svelte-check and the linter's parser still need. `tsconfig.svelte.json` is what makes tsrs read `.svelte` files
+- All messaging goes through `@webext-core/messaging` - never `browser.runtime.sendMessage`, `onMessage` or ports by hand. Two protocol maps, each keyed by an enum: the extension bus and the page bus. The message type is the routing, so the background's and the player's keys stay distinct. The one exception is `browser.runtime.onMessageExternal`, which the library does not cover: other extensions keep the documented plain-object API, zod-validated on arrival
+- Dependencies are a supply-chain risk: write a simple one ourselves, use what the platform or Bun already has, and keep the rest on their latest version
+- `bun run dev` / `bun run dev:edge` run the shared ext-dev-server (`devserver.toml`): it opens ONE isolated browser and hot swaps every save into it. Never relaunch it to pick a change up, and never close a browser you did not open
+- vitest for tests, beside the code they cover. It runs on Node, so a test for Bun-only code starts `bun` itself
+
+# Types and zod
+- Whatever crosses a boundary (messages, storage, service replies, embedded page data) has a schema: `fooSchema`, with `export type Foo = z.infer<typeof fooSchema>` right under it, never a hand-written twin. What never leaves its module, or holds functions, stays a TypeScript type
+- The receiver parses (`fooSchema.parse(data)` in a message handler). A value used in place rather than as a parsed copy, e.g. a message's `sender`, is narrowed with `createGuard` (`src/lib/zod-guard.ts`)
+- Schemas are precise `z.object`s: no `z.unknown`, `z.any` or `z.looseObject`, closed sets are `z.enum(SomeEnum)`, numbers carry their bounds
 
 # Code style
 - Use the `browser` namespace
 - Use early returns for readability and maintainability
 - Use functional programming
-- Use async/await whenever possible. Never `void` a promise to drop it: `await` it, making the enclosing callback `async` if that is what it takes, and widening a callback type to `=> Promise<void>` where the awaiting has to happen at the real boundary. Ordering that must stay synchronous is not an excuse to drop a promise, only to move it: an MV3 background registers every listener first and awaits afterwards. There are exactly two places a `void` is allowed, each carrying a comment saying which: a message that nothing may ever answer (`defineCustomEventMessaging` has no timeout, so a notification sent to a page with no narration runtime never settles - awaiting one would stall every other frame behind it), and a promise that resolves only when the whole job ends while the caller owes an answer about its start (the player's `speak`)
+- Use async/await whenever possible. Never `void` a promise to drop it: `await` it, making the enclosing callback `async` if that is what it takes, and widening a callback type to `=> Promise<void>` where the awaiting has to happen at the real boundary. Ordering that must stay synchronous is not an excuse to drop a promise, only to move it: an MV3 background registers every listener first and awaits afterwards. Only two kinds of promise may be `void`ed, each with a comment saying which: a message that nothing may ever answer (`defineCustomEventMessaging` has no timeout, so a notification sent to a page with no narration runtime never settles - awaiting one would stall every other frame behind it), and a promise that resolves only when the whole job ends while the caller owes an answer about its start (the player's `speak`)
 - Use DRY with separation of concerns, prioritizing readability
 - Minimize indentations
 - Use `for-of` instead of `.forEach`, and a plain `for` loop instead of `.reduce()`
@@ -48,8 +91,9 @@ The user's global rules (SSOT/DRY, pure CSS over JavaScript, digestible commits 
 - Boolean: `is` prefix (e.g. `isLoading`), phrased positively (e.g. `isEnabled`, not `isDisabled` or `isNotEnabled`)
 
 # Hardcoded values
-- Strings: use enums; if no enum fits, use a descriptive `SCREAMING_SNAKE_CASE` constant
-- Numbers: use a descriptive `SCREAMING_SNAKE_CASE` constant
+- Strings and numbers that form a set (statuses, commands, message keys, event names, bounds), or that are compared or written in more than one place: an enum
+- A single value with no siblings: a descriptive `SCREAMING_SNAKE_CASE` constant
+- Not worth either: copy the user reads, a CSS class used once, a literal a library's own types already restrict
 
 # CSS
 - Use native CSS nesting - nest child and state selectors under their parent (`&:hover`, a nested `.child`) instead of repeating the parent in flat sibling rules
@@ -66,15 +110,15 @@ The user's global rules (SSOT/DRY, pure CSS over JavaScript, digestible commits 
 - No full stops at end of messages
 - Informal tone
 
-# Linting
-After each modification, run the checks (`bun run check` runs all of them in order):
-- `bun run compile` - `tsc --noEmit`
-- `bun run svelte:check` - `avi12-svelte-check` (svelte-check on tsrs), type-checks `.svelte` files (tsc does not see them)
-- `bun run lint` runs `avi12-lint` (oxlint with the shared `lint-config` oxlint config wxt preset and `oxlint-plugin-naming`, then ESLint for Svelte templates only, then stylelint); `bun run lint:fix` adds `--fix`. Rules come from `avi12/lint-config` (`.oxlintrc.json`, `eslint.config.js`, `.stylelintrc.json`); never silence one with a comment
-- `bun run test`
-- After every bug fix, feature, or refactor - anything that removes or rewires code - run a fallow dead-code audit and clean up what it flags as newly unused (imports, helpers, exports, whole files) so changes never leave orphans behind. Never run `fallow fix` automatically - act on the audit by hand
-  - ONE root config at `/.fallowrc.json`. It carries only `health` thresholds, the `research/*.mjs` entries, two fixed ignores (the vendored `research/edge-microsoft-voices/**`, and `@typescript/native`, whose `tsc` bin fallow attributes to `typescript`) and `unused-enum-members: warn` (enums double as zod value vocabularies via `z.enum(SomeEnum)`, so not every member is referenced by name). Always run it as `bun run fallow` (= `fallow audit --base HEAD`), which `bun run check` chains - never `fallow dead-code`, whose full sweep reports the whole repo's inherited findings instead of what this change left behind
-  - fallow is PINNED to 2.103.0 (devDep). Never invoke it via `bunx <package>` (that fetches latest and ignores the pin) - always the local bin (`bun run fallow` / `bunx --no-install fallow`)
-  - An export used only WITHIN its own file is an over-export: drop the `export` keyword rather than adding an ignore - never grow the ignore lists
-- Lint coverage: `src/**`, `research/*.mjs`, configs. Excluded: `research/edge-microsoft-voices/`, `.output/`, `.wxt/`
-- Never blanket-disable a rule; a narrowly justified disable comment is acceptable only when a rule truly cannot be satisfied
+# Checks
+`bun run check` runs all of these in order, in about 10 seconds. Run it after each modification:
+- `bun run compile` - type-checks `.ts` and `.svelte` (svelte-check on tsrs), warnings included
+- `bun run lint` - `avi12-lint`: oxlint, oxfmt, Svelte templates, stylelint and a text check, with rules from `avi12/lint-config` (`.oxlintrc.json`, `.oxfmtrc.json`, `.stylelintrc.json`). `bun run lint:fix` fixes and formats
+- `bun run test` - `LIVE=1 bun run test` also hits the real Read Aloud service
+- `bun run fallow` - dead code, duplication and complexity in what changed since `HEAD`. Clean up what it flags as newly unused (imports, helpers, exports, whole files) by hand
+
+Rules for them:
+- Never silence a rule with a comment. A narrow disable is acceptable only when a rule truly cannot be satisfied
+- Never run `fallow fix`, and never `fallow dead-code`, whose full sweep reports the whole repo's inherited findings
+- fallow is pinned (`package.json`). Never use `bunx fallow`, which fetches the latest - `bun run fallow` or `bunx --no-install fallow`
+- An export used only within its own file loses the `export` keyword; never grow `.fallowrc.json`'s ignore lists. `unused-enum-members` only warns, because enums double as zod value sets

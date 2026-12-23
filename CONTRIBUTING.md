@@ -7,7 +7,7 @@ Issues and pull requests are welcome.
 ```sh
 bun install
 bun run dev:edge       # builds, opens one isolated browser (ext-dev-server) and hot swaps every save into it
-bun run check          # compile, svelte-check, lint, tests - about 13 seconds
+bun run check          # type check, lint, tests, dead code - about 10 seconds
 ```
 
 `bun run check` has to pass before a pull request. `LIVE=1 bun run test` additionally hits the real Read Aloud

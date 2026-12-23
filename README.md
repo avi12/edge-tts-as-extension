@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Microsoft Edge's Read Aloud voices, usable outside Edge: a Chrome extension (built with
-[WXT](https://wxt.dev)) that reads any text aloud in 322 neural voices, and a `narrate` CLI that bakes that
+[WXT](https://wxt.dev)) that reads any text aloud in over 300 neural voices, and a `narrate` CLI that bakes that
 narration into a standalone HTML page. How the Edge feature works, and how it was recovered from Edge
 itself, is written up in [research/README.md](research/README.md) - every constant in the code says which
 document or which Edge file it came from.
@@ -35,15 +35,15 @@ extension. Give each card a spoken script, with `[[cue]]` markers right before t
 
 ```sh
 bun run narrate page.src.html --out page.html   # embeds mp3 audio, word and cue timings and the runtime
-bun run narrate page.html --voice en-GB-SoniaNeural --rate 1.1   # in place; re-running replaces its own block
+bun run narrate page.html --voice en-GB-HollieNeural --rate 1.1   # in place; re-running replaces its own block
 bun run narrate page.html --export clips    # also writes NN-slug.mp3 + timings JSON per card, for Manim
 ```
 
-The embedded runtime (`src/narration-runtime/`, about 75 KB with its Svelte UI) adds a play button to each narrated card and a
-tour panel with live subtitles. While a card plays it sets `data-narrating` on it, and the moment a cue's
-word is spoken it adds the cue to the card's `data-cued` list and sets `data-cue-reached` on every matching
-`data-cue` element, so the page's own CSS animates in step with the voice - two generic rules cover every
-cue. Both follow seeks and clear when the clip ends. It also fires a bubbling `narration:cue` event.
+The embedded runtime (`src/narration-runtime/`, about 104 KB with its Svelte UI) adds a play button to each
+narrated card and a tour panel with live subtitles. While a card plays it sets `data-narrating` on it, and the
+moment a cue's word is spoken it adds the cue to the card's `data-cued` list and sets `data-cue-reached` on
+every matching `data-cue` element, so the page's own CSS animates in step with the voice - two generic rules
+cover every cue. Both follow seeks and clear when the clip ends. It also fires a bubbling `narration:cue` event.
 
 The panel sits in the bottom right corner of the window. While a card plays the page reserves that strip, and the
 runtime scrolls the card to the top of the window, so the panel does not cover the card it is talking about - even
@@ -52,16 +52,17 @@ overlaps, so keep a card's key parts out of that corner.
 
 Each card is voiced in its own language: a non-Latin script decides it (Hebrew text gets a Hebrew voice),
 otherwise the nearest `lang` attribute does (`lang="fr"` gets a French voice), and a card with neither keeps
-`--voice`. A switched voice matches `--voice`'s gender where it can, and `data-narrate-voice="en-GB-RyanNeural"`
+`--voice`. A switched voice matches `--voice`'s gender where it can, and `data-narrate-voice="en-GB-OliverNeural"`
 pins one card's voice outright. Subtitles take the voice's language and direction, so Hebrew reads right to left.
 
 With the extension installed, narrated pages speak live in the voice picked in its popup instead of the
-recorded one: a small bridge content script (in Claude's artifact frames and on `localhost`) hands each card to
-the extension's player, and cues and subtitles follow the live words. The picked voice reads every card that
-asked for nothing, whatever language that voice speaks - so a French voice reads an English page in French.
-Only a card that asked for something of its own overrides it: a card written in another writing system, or
-sitting under a `lang` attribute, is read by a voice that speaks that language, and `data-narrate-voice` is
-read by exactly the voice it names. Without the extension, or if live speech fails, the recorded audio plays.
+recorded one: a small bridge content script (on the sites listed in `src/lib/narration/narrated-sites.ts`, Claude's
+artifact frames and `localhost` among them) hands each card to the extension's player, and cues and subtitles
+follow the live words. The picked voice reads every card that asked for nothing, whatever language that voice
+speaks - so a French voice reads an English page in French. Only a card that asked for something of its own
+overrides it: a card written in another writing system, or sitting under a `lang` attribute, is read by a voice
+that speaks that language, and `data-narrate-voice` is read by exactly the voice it names. Without the
+extension, or if live speech fails, the recorded audio plays.
 
 A page never run through the CLI - say, an artifact a Claude chat just wrote with `data-narrate` scripts and
 `data-cue` parts - still speaks when the extension is installed: its `narration-live` content script finds the
@@ -72,7 +73,7 @@ An app that embeds narrated pages can let the listener pick any voice, the way t
 `bun run build:host <dir>`: it writes `narration-runtime.js` (the runtime, to embed in place of the one in a page's
 block) and `narration-service.mjs` (a Node module whose `listVoices()` and `recordVoice({ text, voice })` reach
 the speech service). Before the runtime starts, the page sets `globalThis.narrationHost` to
-`{ listVoices, getVoice, setVoice, record }` (`src/lib/narration-host.ts`), each a promise its app answers with
+`{ listVoices, getVoice, setVoice, record }` (`src/lib/narration/narration-host.ts`), each a promise its app answers with
 the service. The panel's voice label then becomes a picker. Each card is recorded in the pick the first time it
 plays, the next card of a tour is recorded ahead of time, and a switch mid-card carries on from the word it
 was on. A pinned card, or a card the picked voice can't read (a Hebrew card with an English voice), keeps its
@@ -80,9 +81,9 @@ recording, and a failed recording falls back to it. `getVoice` and `setVoice` ar
 pick.
 
 Cue names are letters, digits, `_` and `-`, scoped to their card. The CLI fails on an empty script and warns
-when a marker has no `data-cue` element or the reverse. Relative paths resolve from where you ran it, so
-`<repo>/node_modules/.bin/tsx --tsconfig <repo>/tsconfig.json <repo>/src/cli/narrate.ts page.html` works from anywhere, resolving paths from the current folder. Keep the authored page as `page.src.html` and
-narrate into `page.html`: the embedded audio (about 8 KB per spoken second) makes the output hard to diff.
+when a marker has no `data-cue` element or the reverse. `bun run narrate` resolves relative paths from the repo
+root. From any other folder run `bun <repo>/src/cli/narrate.ts page.html`, which resolves them from where you
+are. Keep the authored page as `page.src.html` and narrate into `page.html`: the embedded audio (about 8 KB per spoken second) makes the output hard to diff.
 
 ## The extension
 
@@ -101,16 +102,20 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 
 | Path | Role |
 | --- | --- |
-| `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voices, chunking |
-| `src/lib/narration.ts` | Narration contract, `[[cue]]` parser and timing |
+| `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voice list, chunking |
+| `src/lib/narration/narration.ts` | Narration contract, `[[cue]]` parser and timing |
 | `src/cli/narrate.ts` | The `narrate` CLI: pre-renders and embeds page narration |
+| `src/cli/narrate/` | Its parts: card reader, voice choice, clip export, embedding |
+| `src/manim/` | `NarratedScene`, which times a Manim scene to an exported clip |
 | `src/narration-runtime/` | The runtime embedded in narrated pages: buttons, tour panel, cue sync |
-| `src/lib/narration-host.ts` | The contract for an app that records pages' cards in the listener's voice |
+| `src/lib/narration/narration-host.ts` | The contract for an app that records pages' cards in the listener's voice |
 | `src/narration-host/service.ts` | That app's Node half, bundled by `src/cli/build-host.ts` |
 | `src/entrypoints/narration-live.content.ts` | Runs that runtime, live only, on pages the CLI never narrated |
-| `src/lib/messages.ts` | The extension's message bus: one `@webext-core/messaging` protocol map, keyed by an enum |
-| `src/lib/narration-bridge.ts` | The page's message bus: custom events between a narrated page and the bridge |
-| `src/entrypoints/background.ts` | Header-rewrite rule, message routing |
+| `src/lib/player/messages.ts` | The extension's message bus: one `@webext-core/messaging` protocol map, keyed by an enum |
+| `src/lib/player/` | What travels on that bus: commands, statuses, player state and their zod schemas |
+| `src/lib/voices/` | The cached voice list, the names voices are shown by, and which voice speaks a text's language |
+| `src/lib/narration/narration-bridge.ts` | The page's message bus: custom events between a narrated page and the bridge |
+| `src/entrypoints/background/` | Header-rewrite rule, message routing, offscreen document |
 | `src/entrypoints/offscreen/` | Player: streams audio into a `MediaSource`, tracks the spoken word |
 | `src/entrypoints/popup/` | Svelte 5 UI with read-along highlighting |
 
@@ -119,7 +124,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 ```sh
 bun run test           # unit tests
 LIVE=1 bun run test    # also hits the real service
-bun run check          # compile, svelte-check, lint, tests
+bun run check          # type check, lint, tests, dead code
 ```
 
 ## Caveat

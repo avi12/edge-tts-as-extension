@@ -11,7 +11,6 @@
     "devtool": "cargo run --release --quiet --manifest-path node_modules/ext-dev-server/Cargo.toml --target-dir node_modules/.cache/ext-dev-server --bin devtool --",
     "dev": "bun run devtool dev",
     "dev:edge": "bun run devtool dev --edge",
-    "dev:wxt": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
     "release": "bun src/cli/release.ts",

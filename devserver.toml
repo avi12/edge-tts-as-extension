@@ -6,6 +6,10 @@ output-template = "{browser}-mv{manifest-version}-dev"
 chrome = 9223
 edge = 9223
 
+# Swap changed Svelte components in place, so a save keeps what the popup holds
+[pages]
+"popup.html" = "hot"
+
 # bun run release packs the .crx, and refuses to while this key is missing
 [crx]
 source = ".output/chrome-mv3"

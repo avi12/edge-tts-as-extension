@@ -2,11 +2,13 @@ import { chunkText, type TextChunk } from "@/lib/edge-tts/chunk";
 import { synthesize } from "@/lib/edge-tts/client";
 import { DEFAULT_OUTPUT_FORMAT, OUTPUT_MIME_TYPES } from "@/lib/edge-tts/constants";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
-import { type Prosody, sanitizeText } from "@/lib/edge-tts/ssml";
+import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
 import { getErrorMessage } from "@/lib/errors";
-import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/messages";
-import { IDLE_STATE, PlayerStatus, type SpeakingState } from "@/lib/player-status";
+import { PlayerStatus } from "@/lib/player-status";
+import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/schemas/messages";
+import { IDLE_STATE, type SpeakingState } from "@/lib/schemas/player-state";
+import type { Prosody } from "@/lib/schemas/prosody";
 
 // The next four are ours, tuned for read-along highlighting, not the platform's: how often the spoken
 // word is recomputed from the audio clock, how much played audio is kept behind the playhead when the

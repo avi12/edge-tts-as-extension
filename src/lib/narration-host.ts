@@ -1,12 +1,8 @@
 import type { Voice } from "@/lib/edge-tts/voice-list";
-import type { WordTiming } from "@/lib/narration";
+import type { NarrationClip } from "@/lib/schemas/narration-clip";
 
 // What a page's host records for one card: the parts of a NarrationClip that change with the voice
-export interface HostRecording {
-  audio: string;
-  duration: number;
-  words: WordTiming[];
-}
+export type HostRecording = Pick<NarrationClip, "audio" | "duration" | "words">;
 
 // A page that can record clips in any voice - an app that embeds narrated pages and runs the narrate
 // tooling beside them - hands the runtime this object before the runtime starts. The runtime then

@@ -5,6 +5,7 @@ import { detectLanguage } from "@/lib/edge-tts/language";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
+import type { CueTiming, WordTiming } from "@/lib/schemas/narration-clip";
 
 export enum NarrationAttribute {
   SCRIPT = "data-narrate",
@@ -43,33 +44,6 @@ const SPACE = " ";
 export interface Cue {
   name: string;
   start: number;
-}
-
-// Compact tuples keep the embedded JSON small: [seconds, start, length] and [name, seconds, start] -
-// a cue's text position lets a live voice, which reports words rather than time, drive it too
-export type WordTiming = [number, number, number];
-export type CueTiming = [string, number, number];
-
-export interface NarrationClip {
-  // The whole mp3 as a data URI - data:[<media-type>][;base64],<data> - so a page plays with no network
-  // https://developer.mozilla.org/docs/Web/URI/Reference/Schemes/data
-  audio: string;
-  voice: string;
-  // The voice's locale, so subtitles render in the right language and direction
-  locale: string;
-  // What the card asks a live voice for: a pinned voice reads as itself, a declared language (a
-  // non-Latin script or a lang attribute) is read by any voice that speaks it, and a card that
-  // declares neither is read by the voice picked in the extension's popup, whatever its language
-  pinnedVoice: string | null;
-  declaredLanguage: string | null;
-  duration: number;
-  text: string;
-  words: WordTiming[];
-  cues: CueTiming[];
-}
-
-export interface NarrationData {
-  clips: NarrationClip[];
 }
 
 function appendSpokenPart({ spoken, part }: {

@@ -14,15 +14,15 @@ import {
   type Voice
 } from "@/lib/edge-tts";
 import { getErrorMessage } from "@/lib/errors";
-import { rateSchema } from "@/lib/message-schemas";
 import {
   getDeclaredLanguage,
   NARRATION_DATA_ID,
   NarrationAttribute,
-  type NarrationData,
   parseNarrationScript
 } from "@/lib/narration";
 import { recordClip } from "@/lib/record-clip";
+import { type NarrationData, narrationDataSchema } from "@/lib/schemas/narration-clip";
+import { rateSchema } from "@/lib/schemas/prosody";
 import { z } from "@/lib/zod";
 import { parseHTML } from "linkedom";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -248,9 +248,7 @@ async function main() {
   await writeFile(
     output, embedNarration({
       html,
-      data: {
-        clips: clips.map(({ clip }) => clip)
-      },
+      data: narrationDataSchema.parse({ clips: clips.map(({ clip }) => clip) }),
       runtime: await bundleRuntime()
     })
   );

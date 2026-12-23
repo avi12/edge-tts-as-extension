@@ -1,7 +1,8 @@
 import type { NarrationEngine, ReportState } from "./engine";
 import { Command } from "@/lib/command";
 import { NarrationMessage, narrationMessenger } from "@/lib/narration-bridge";
-import { isReadingStatus, PlayerStatus, type SpeakingState } from "@/lib/player-status";
+import { isReadingStatus, PlayerStatus } from "@/lib/player-status";
+import type { SpeakingState } from "@/lib/schemas/player-state";
 
 // Speaks through the Edge Read Aloud extension when it is installed, in the voice picked in its popup
 export function createLiveEngine(reportState: ReportState) {

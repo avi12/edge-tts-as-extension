@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SpokenWord } from "@/lib/player-status";
+  import type { SpokenWord } from "@/lib/schemas/player-state";
 
   const { text, word }: {
     text: string;

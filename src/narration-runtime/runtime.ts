@@ -1,5 +1,6 @@
 import { startNarration } from "./start-narration";
-import { NARRATION_DATA_ID, type NarrationData } from "@/lib/narration";
+import { NARRATION_DATA_ID } from "@/lib/narration";
+import type { NarrationData } from "@/lib/schemas/narration-clip";
 
 function readNarrationData() {
   const json = document.getElementById(NARRATION_DATA_ID)?.textContent;
@@ -7,7 +8,8 @@ function readNarrationData() {
     return null;
   }
 
-  // Written into this same page by the narrate CLI, so it is trusted - zod would add ~300 KB to every artifact
+  // Written into this same page by the narrate CLI, which checked it against narrationDataSchema - zod
+  // here would add ~300 KB to every artifact
   const data: NarrationData = JSON.parse(json);
   return data;
 }

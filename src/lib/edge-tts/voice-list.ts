@@ -22,7 +22,7 @@ const voiceSchema = z.object({
   Gender: z.string()
 });
 
-const voicesSchema = z.array(voiceSchema);
+export const voicesSchema = z.array(voiceSchema);
 
 export type Voice = z.infer<typeof voiceSchema>;
 

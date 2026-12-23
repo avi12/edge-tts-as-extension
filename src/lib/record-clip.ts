@@ -8,7 +8,8 @@ import {
   type WordBoundary
 } from "@/lib/edge-tts";
 import { openEdgeSocket } from "@/lib/edge-tts/node-socket";
-import { type NarrationClip, parseNarrationScript, timeNarration } from "@/lib/narration";
+import { parseNarrationScript, timeNarration } from "@/lib/narration";
+import type { NarrationClip } from "@/lib/schemas/narration-clip";
 
 // A byte is eight bits - half of the duration estimate in recordClip, the other half being the
 // format's own bit rate

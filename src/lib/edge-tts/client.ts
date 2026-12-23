@@ -10,7 +10,8 @@ import {
   ssmlMessage,
   type WordBoundary
 } from "./protocol";
-import { buildSsml, type Prosody } from "./ssml";
+import { buildSsml } from "./ssml";
+import type { Prosody } from "@/lib/schemas/prosody";
 
 // What each credential is called: Edge's audioStreamer.js hangs Ocp-Apim-Subscription-Key and
 // ConnectionId on the gateway url, and its native code names Sec-MS-GEC and Sec-MS-GEC-Version
@@ -156,7 +157,9 @@ async function synthesizeOnce({
         return;
       }
 
-      handleBinaryFrame(event.data);
+      if (event.data instanceof ArrayBuffer) {
+        handleBinaryFrame(event.data);
+      }
     };
     socket.onerror = () => finish(new Error("The Read Aloud service refused the connection"));
     socket.onclose = event => finish(new Error(`Connection dropped before the audio finished (${event.code})`));

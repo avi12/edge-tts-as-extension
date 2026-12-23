@@ -17,36 +17,6 @@ export enum ReadingSource {
   EXTENSION = "extension"
 }
 
-export interface SpokenWord {
-  start: number;
-  length: number;
-}
-
-export interface PlayerState {
-  status: PlayerStatus;
-  text: string;
-  word: SpokenWord | null;
-  error: string | null;
-}
-
-// The extension's player also says which voice reads - with language matching on, not always the one
-// picked - and who the reading belongs to
-export interface SpeakingState extends PlayerState {
-  voice: string | null;
-  source: ReadingSource | null;
-}
-
-// Ours: the state a player starts in and returns to, and the answer every caller gets when there is
-// nothing to say - so no reader has to handle a missing state
-export const IDLE_STATE: SpeakingState = {
-  status: PlayerStatus.IDLE,
-  text: "",
-  word: null,
-  error: null,
-  voice: null,
-  source: null
-};
-
 // Ours: the three statuses that mean a reading is in flight, so the popup and the narration runtime
 // treat them alike instead of each listing them
 const READING_STATUSES: ReadonlySet<PlayerStatus> = new Set([

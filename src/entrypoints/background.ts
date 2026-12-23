@@ -2,19 +2,28 @@ import { Command } from "@/lib/command";
 import { EDGE_USER_AGENT, SYNTHESIZE_HOST } from "@/lib/edge-tts/constants";
 import { detectLanguage, pickVoice } from "@/lib/edge-tts/language";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
+import { SpeechMessage, speechMessenger } from "@/lib/messages";
+import { isReadingStatus, ReadingSource } from "@/lib/player-status";
 import {
   type ControlCommand,
   controlCommandSchema,
   type SpeakRequest,
-  speakRequestSchema
-} from "@/lib/message-schemas";
-import { SpeechMessage, speechMessenger } from "@/lib/messages";
-import { IDLE_STATE, isReadingStatus, ReadingSource, type SpeakingState } from "@/lib/player-status";
+  speakRequestSchema,
+  voiceNameSchema
+} from "@/lib/schemas/messages";
+import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/schemas/player-state";
 import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
 import { loadVoices } from "@/lib/voices";
 import { z } from "@/lib/zod";
+import { createGuard } from "@/lib/zod-guard";
 
-const voiceNameSchema = z.string().min(1);
+// The popup and other extensions have no tab of their own, and hear the player over the runtime anyway
+const isFrameSender = createGuard(
+  z.object({
+    tab: z.object({ id: z.int() }),
+    frameId: z.int()
+  })
+);
 
 // The one header the gateway checks, spelled as HTTP defines it - the probe table in research/README.md
 // has every combination that passes and fails
@@ -228,18 +237,14 @@ function controlValidated(command: unknown) {
   return parsed.success ? control(parsed.data) : Promise.resolve(IDLE_STATE);
 }
 
-// The popup and other extensions have no tab of their own, and hear the player over the runtime anyway
-function rememberFrame({ tab, frameId }: {
-  tab?: { id?: number };
-  frameId?: number;
-}) {
-  if (tab?.id === undefined || frameId === undefined) {
+function rememberFrame(sender: unknown) {
+  if (!isFrameSender(sender)) {
     return;
   }
 
   readingFrame = {
-    tabId: tab.id,
-    frameId
+    tabId: sender.tab.id,
+    frameId: sender.frameId
   };
 }
 
@@ -264,7 +269,8 @@ export default defineBackground(async () => {
     rememberFrame(sender);
     return controlValidated(data);
   });
-  speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) => relayStateToFrame(data));
+  speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) =>
+    relayStateToFrame(speakingStateSchema.parse(data)));
   speechMessenger.onMessage(SpeechMessage.LIST_VOICES, () => loadVoices());
   speechMessenger.onMessage(SpeechMessage.GET_VOICE, async () => (await readSettings()).voice);
   speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data }) => {

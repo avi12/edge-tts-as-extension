@@ -2,7 +2,8 @@
   import { interest } from "./interest";
   import { PanelAction } from "./panel-action";
   import type { Voice } from "@/lib/edge-tts/voice-list";
-  import { PlayerStatus, type SpeakingState } from "@/lib/player-status";
+  import { PlayerStatus } from "@/lib/player-status";
+  import type { SpeakingState } from "@/lib/schemas/player-state";
   import { getVoiceLabel } from "@/lib/voice-names";
 
   const SUBTITLE_WORD = /\S+/g;

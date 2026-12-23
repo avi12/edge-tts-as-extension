@@ -1,3 +1,5 @@
+import type { Prosody } from "@/lib/schemas/prosody";
+
 // Mirrors Edge's ssml.js: strip control characters, straighten typographic quotes, escape XML,
 // wrap in <speak><voice><prosody>
 
@@ -55,12 +57,6 @@ const VOICE_LOCALE_PARTS = 2;
 // Edge's ssml.js converts its multipliers into the same two forms
 // https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-voice#adjust-prosody
 const PERCENT = 100;
-
-export interface Prosody {
-  rate: number;
-  volume: number;
-  pitchHz: number;
-}
 
 // The neutral point, as Edge's ssml.js has it: rate and volume default to 1 and go out as +0%. Its
 // pitch defaults to 1 too and it sends pitch minus 1 as Hz, which is the 0 Hz this stores directly

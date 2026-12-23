@@ -59,17 +59,17 @@ const metadataSchema = z.object({
 // Offset and text.Text are the fields wordBoundary.js reads; Duration rides along in the same payload,
 // which Edge ignores. The SDK event above documents the same three under longer names - AudioOffset,
 // Duration and Text - and says offsets arrive "in ticks", the 100 ns unit TICKS_PER_SECOND divides by
-const wordBoundaryDataSchema = z.object({
+const wordBoundarySchema = z.object({
   Offset: z.number(),
   Duration: z.number(),
   text: z.object({ Text: z.string() })
-});
+}).transform(({ Offset: offset, Duration: duration, text }) => ({
+  time: offset / TICKS_PER_SECOND,
+  duration: duration / TICKS_PER_SECOND,
+  text: unescapeXml(text.Text)
+}));
 
-export interface WordBoundary {
-  time: number;
-  duration: number;
-  text: string;
-}
+export type WordBoundary = z.infer<typeof wordBoundarySchema>;
 
 // Edge uses 32 random hex characters (a UUID without dashes) for ids - its uuid.js hexes 16 random bytes
 export function createId() {
@@ -174,16 +174,9 @@ export function parseWordBoundaries(body: string) {
   const boundaries: WordBoundary[] = [];
   for (const { Type: type, Data: data } of metadata) {
     const isWordBoundary = type === WORD_BOUNDARY_TYPE;
-    if (!isWordBoundary) {
-      continue;
+    if (isWordBoundary) {
+      boundaries.push(wordBoundarySchema.parse(data));
     }
-
-    const { Offset: offset, Duration: duration, text } = wordBoundaryDataSchema.parse(data);
-    boundaries.push({
-      time: offset / TICKS_PER_SECOND,
-      duration: duration / TICKS_PER_SECOND,
-      text: unescapeXml(text.Text)
-    });
   }
 
   return boundaries;

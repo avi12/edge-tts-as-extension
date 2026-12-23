@@ -5,9 +5,11 @@ import { PanelAction } from "./panel-action";
 import { createRecordedEngine } from "./recorded-engine";
 import { createCardOverlay, createTourPanel } from "./ui";
 import type { Voice } from "@/lib/edge-tts/voice-list";
-import { type CueTiming, NARRATION_CUE_EVENT, NarrationAttribute, type NarrationClip, type NarrationData } from "@/lib/narration";
+import { NARRATION_CUE_EVENT, NarrationAttribute } from "@/lib/narration";
 import { findNarrationHost, type HostRecording } from "@/lib/narration-host";
-import { PlayerStatus, type SpeakingState } from "@/lib/player-status";
+import { PlayerStatus } from "@/lib/player-status";
+import type { CueTiming, NarrationClip, NarrationData } from "@/lib/schemas/narration-clip";
+import type { SpeakingState } from "@/lib/schemas/player-state";
 
 // Ours: the headings a card is likely to carry, plus the skin's own card header class
 const HEADING_SELECTOR = "h1, h2, h3, h4, .card-head";

@@ -2,11 +2,12 @@ import { Command } from "@/lib/command";
 import type { Voice } from "@/lib/edge-tts/voice-list";
 import { getErrorMessage } from "@/lib/errors";
 import { type ControlCommand, SpeechMessage, speechMessenger } from "@/lib/messages";
-import { IDLE_STATE, type SpeakingState } from "@/lib/player-status";
+import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/schemas/player-state";
 import {
   DEFAULT_SETTINGS,
-  draft,
+  readDraft,
   readSettings,
+  saveDraft,
   saveSettings,
   type Settings
 } from "@/lib/settings";
@@ -43,7 +44,7 @@ export async function control(command: ControlCommand) {
 
 export async function updateText(text: string) {
   popup.text = text;
-  await draft.setValue(text);
+  await saveDraft(text);
 }
 
 export async function updateSettings(patch: Partial<Settings>) {
@@ -68,8 +69,8 @@ async function showVoices() {
 
 export async function startPopup() {
   speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) => {
-    popup.player = data;
+    popup.player = speakingStateSchema.parse(data);
   });
-  [popup.settings, popup.text] = await Promise.all([readSettings(), draft.getValue()]);
+  [popup.settings, popup.text] = await Promise.all([readSettings(), readDraft()]);
   await Promise.all([control(Command.GET_STATE), showVoices()]);
 }

@@ -1,6 +1,7 @@
 import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
-import { rateSchema } from "@/lib/message-schemas";
+import { voiceNameSchema } from "@/lib/schemas/messages";
+import { rateSchema } from "@/lib/schemas/prosody";
 import { z } from "@/lib/zod";
 import { storage } from "wxt/utils/storage";
 
@@ -8,7 +9,7 @@ import { storage } from "wxt/utils/storage";
 // fallbacks come from lib/edge-tts (the default voice and the neutral prosody rate); language matching
 // starts off because it is ours to offer, not the service's behaviour
 const settingsSchema = z.object({
-  voice: z.string().catch(DEFAULT_VOICE),
+  voice: voiceNameSchema.catch(DEFAULT_VOICE),
   rate: rateSchema.catch(DEFAULT_PROSODY.rate),
   isMatchingLanguage: z.boolean().catch(false)
 });
@@ -30,7 +31,16 @@ const settingsItem = storage.defineItem<Partial<Settings>>("sync:settings", {
 // The popup's unsent text is local on purpose: it belongs to this browser, and sync caps an item at
 // 8,192 bytes, which a paste would blow past
 // https://developer.chrome.com/docs/extensions/reference/api/storage#property-sync-sync-QUOTA_BYTES_PER_ITEM
-export const draft = storage.defineItem<string>("local:draft", { fallback: "" });
+const draftItem = storage.defineItem<string>("local:draft", { fallback: "" });
+const draftSchema = z.string().catch("");
+
+export async function readDraft() {
+  return draftSchema.parse(await draftItem.getValue());
+}
+
+export async function saveDraft(text: string) {
+  await draftItem.setValue(text);
+}
 
 export async function readSettings() {
   const parsed = settingsSchema.safeParse(await settingsItem.getValue());

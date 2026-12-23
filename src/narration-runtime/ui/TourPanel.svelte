@@ -2,8 +2,10 @@
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { SpeakingState } from "@/lib/player/player-state";
   import { PlayerStatus } from "@/lib/player/player-vocabulary";
-  import { findVoice } from "@/lib/voices/language";
-  import { getVoiceLabel, MULTILINGUAL_MARKER, searchVoices } from "@/lib/voices/voice-names";
+  import { findVoice, getLanguage } from "@/lib/voices/language";
+  import { chooseLanguage, findVoices, isOffered, listLanguages, type VoiceFilter } from "@/lib/voices/voice-browser";
+  import { getShortVoiceLabel, getVoiceLabel, MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
+  import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 
   import Icon from "./Icon.svelte";
   import { interest } from "./interest";
@@ -16,6 +18,7 @@
   const AROUND_VOICE_NAME = new RegExp(`^.*-|(?:${MULTILINGUAL_MARKER})?Neural$`, "g");
   const HALVED = 2;
   const OPEN_STATE = "open";
+  const userLocales = navigator.languages;
 
   interface PanelView {
     state: SpeakingState | null;
@@ -46,6 +49,13 @@
     voice: ""
   });
   let voiceQuery = $state("");
+  // Where the open list is looking, which moves the reading only once a voice in it is picked
+  let filter = $state.raw<VoiceFilter>({
+    provider: VoiceProvider.MICROSOFT,
+    language: ""
+  });
+  // Outlives a visit to a company that lacks it
+  let wantedLanguage: string | null = null;
   let elVoiceList = $state<HTMLElement>();
   let elVoiceSearch = $state<HTMLInputElement>();
 
@@ -66,9 +76,24 @@
     })
   );
   const pickedVoiceLabel = $derived(pickedVoice ? getVoiceLabel(pickedVoice) : voice);
-  const shownVoices = $derived(
-    searchVoices({
+  // One company only where an older extension or an app hands over the voices
+  const providers = $derived(
+    Object.values(VoiceProvider).filter(provider =>
+      voices.some(option => getVoiceProvider(option.ShortName) === provider)
+    )
+  );
+  const languages = $derived(
+    listLanguages({
       voices,
+      provider: filter.provider,
+      userLocales
+    })
+  );
+  const shownVoices = $derived(
+    findVoices({
+      voices,
+      filter,
+      userLocales,
       query: voiceQuery
     })
   );
@@ -108,9 +133,55 @@
     }
   }
 
+  function pickLanguage(language: string) {
+    wantedLanguage = language;
+    filter = {
+      ...filter,
+      language
+    };
+  }
+
+  // The company and language are already on show above the voices that share them
+  function getOptionLabel(option: Voice) {
+    const isShortEnough = isOffered({
+      voice: option,
+      filter
+    });
+    return isShortEnough ? getShortVoiceLabel(option) : getVoiceLabel(option);
+  }
+
   async function pickVoice(shortName: string) {
     elVoiceList?.hidePopover();
     await onvoice(shortName);
+  }
+
+  function browse({ provider, wantedLanguages }: { provider: VoiceProvider; wantedLanguages: (string | null)[] }) {
+    filter = {
+      provider,
+      language: chooseLanguage({
+        languages: listLanguages({
+          voices,
+          provider,
+          userLocales
+        }),
+        wantedLanguages,
+        userLocales
+      })
+    };
+  }
+
+  // Before it shows, so the list is already the right one when it is scrolled to the picked voice
+  function onVoiceListOpening(event: ToggleEvent) {
+    const isOpening = event.newState === OPEN_STATE;
+    if (!isOpening) {
+      return;
+    }
+
+    wantedLanguage = pickedVoice ? getLanguage(pickedVoice.Locale) : null;
+    browse({
+      provider: getVoiceProvider(voice),
+      wantedLanguages: [wantedLanguage]
+    });
   }
 
   function onVoiceListToggle(event: ToggleEvent) {
@@ -175,9 +246,34 @@
         bind:this={elVoiceList}
         id={ElementId.VOICE_LIST}
         class="voice-list"
+        onbeforetoggle={onVoiceListOpening}
         ontoggle={onVoiceListToggle}
         popover="auto"
       >
+        <div class="voice-filter">
+          {#if providers.length > 1}
+            <fieldset>
+              <legend>Voices by</legend>
+              {#each providers as provider (provider)}
+                <label>
+                  <input
+                    name="provider"
+                    checked={provider === filter.provider}
+                    onchange={() => browse({ provider, wantedLanguages: [wantedLanguage] })}
+                    type="radio"
+                    value={provider}
+                  />
+                  {provider}
+                </label>
+              {/each}
+            </fieldset>
+          {/if}
+          <select aria-label="Language" onchange={e => pickLanguage(e.currentTarget.value)} value={filter.language}>
+            {#each languages as option (option.language)}
+              <option value={option.language}>{option.name}</option>
+            {/each}
+          </select>
+        </div>
         <input
           bind:this={elVoiceSearch}
           aria-label="Search voices"
@@ -191,7 +287,7 @@
             {const tipId = $derived(`${ElementId.VOICE_TIP}-${option.ShortName}`)}
             <li class="option" aria-selected={option.ShortName === voice} role="option">
               <button {@attach interest(tipId)} onclick={() => pickVoice(option.ShortName)} type="button">
-                {@render labelWithTip({ tipId, label: getVoiceLabel(option) })}
+                {@render labelWithTip({ tipId, label: getOptionLabel(option) })}
               </button>
             </li>
           {/each}

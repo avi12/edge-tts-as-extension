@@ -109,7 +109,7 @@ output.voice:hover::after {
     display: flex;
   }
 
-  input {
+  [type="search"] {
     flex: none;
     padding: 4px 6px;
     border: 0;
@@ -117,6 +117,64 @@ output.voice:hover::after {
     background: transparent;
     color: inherit;
     font: inherit;
+  }
+}
+
+.voice-filter {
+  display: flex;
+  flex: none;
+  border-bottom: 2px solid var(--narrator-ink);
+
+  fieldset {
+    display: flex;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-inline-end: 2px solid var(--narrator-ink);
+  }
+
+  /* Out of sight, not out of the accessibility tree */
+  legend,
+  [type="radio"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    clip-path: inset(50%);
+  }
+
+  label {
+    padding: 6px 10px;
+    cursor: pointer;
+
+    &:has(:checked) {
+      background: var(--narrator-fill);
+      color: var(--narrator-on-fill);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid currentColor;
+      outline-offset: -4px;
+    }
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 0;
+    background: var(--narrator-ground);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--narrator-ink);
+      outline-offset: -4px;
+    }
   }
 }
 

@@ -36,7 +36,7 @@ Published pages carry an old copy of the runtime forever, and talk to whatever e
 - The external API other extensions call (`speak`, `pause`, `resume`, `stop`, `get-state`), storage keys, and the `narrate` flags and output
 
 Also:
-- The narration runtime and the bridge content script stay free of zod and other heavy imports: they ship inside every page, so they take types with `import type` only. `runtime-bundle.test.ts` fails if zod gets in. The runtime is about 104 KB, most of it Svelte's client
+- The narration runtime and the bridge content script stay free of zod and other heavy imports: they ship inside every page, so they take types with `import type` only. `runtime-bundle.test.ts` fails if zod gets in. The runtime is about 111 KB, most of it Svelte's client
 - Components in `narration-runtime/ui/` carry no `<style>`: Svelte would put it in the document head, which no shadow root reads. Each root adopts the hand-written `ui/*.css` instead
 - `src/lib/edge-tts/node-socket.ts` is for Node and Bun only (it sets handshake headers), never imported by the extension
 - `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either

@@ -1,4 +1,22 @@
-/* The skin's fonts, bundled with the extension - only the latin faces of the weights the popup uses */
-@import url("@fontsource/chakra-petch/latin-400.css");
-@import url("@fontsource/chakra-petch/latin-600.css");
-@import url("@fontsource/share-tech-mono/latin-400.css");
+/* The skin's fonts, bundled with the extension - only the latin faces of the weights the popup uses, as Fontsource
+   5.3.1 publishes them from Google Fonts. Both are under the SIL Open Font License, whose text sits beside the files */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Share Tech Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/share-tech-mono-latin-400-normal.woff2") format("woff2");
+}

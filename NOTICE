@@ -20,6 +20,10 @@ what research/README.md documents. Microsoft retains all rights to them; they
 carry no license from this project, and nothing here grants one. Any use of
 them beyond reading the research is between you and Microsoft.
 
+src/styles/fonts/ holds two typefaces under the SIL Open Font License 1.1, not
+under the license above: Chakra Petch (The Chakra Petch Project Authors) and
+Share Tech Mono (Carrois Type Design). Their license texts are beside the files.
+
 This project is not affiliated with, endorsed by, or sponsored by Microsoft.
 "Microsoft", "Edge" and "Read Aloud" are Microsoft's marks, used here only to
 say what was examined.

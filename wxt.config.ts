@@ -18,6 +18,10 @@ export default defineConfig({
     // Our store listing copy
     name: "Edge Read Aloud",
     description: "Read any text aloud with Microsoft Edge's online neural voices",
+    // Set.prototype.difference and Iterator.prototype.toArray both arrived in Chrome 122, so an older one would
+    // install an extension that throws. Hints on the buttons need a newer one still, and are only missing below it
+    // https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Set/difference#browser_compatibility
+    minimum_chrome_version: "122",
     // One permission per thing the extension actually does: rewrite the handshake's User-Agent, keep an
     // audio element alive outside the service worker, remember settings. The WithHostAccess variant
     // shows no install-time warning, but "you must request host permissions before you can perform any

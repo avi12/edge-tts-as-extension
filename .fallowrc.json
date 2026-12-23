@@ -1,29 +1,10 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "extends": [
-    "./node_modules/lint-config/packages/fallow-config/fallow.json"
-  ],
-  "entry": [
-    "research/*.mjs",
-    "src/narration-runtime/runtime.ts",
-    "src/cli/narrate.ts",
-    "src/cli/render-icons.ts",
-    "src/cli/build-host.ts",
-    "src/narration-host/service.ts"
-  ],
-  "ignorePatterns": [
-    "research/edge-microsoft-voices/**",
-    ".claude/**"
-  ],
-  "ignoreDependencies": [
-    "@typescript/native",
-    "lint-config",
-    "stylelint-config-ccb",
-    "typescript-eslint",
-    "globals",
-    "svelte-check",
-    "tsrs"
-  ],
+  "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
+  "entry": ["src/narration-runtime/runtime.ts", "src/narration-host/service.ts"],
+  "supportEntry": ["research/*.mjs", "src/cli/*.ts"],
+  "ignorePatterns": ["research/edge-microsoft-voices/**", ".claude/**"],
+  "ignoreDependencies": ["svelte-check"],
   "health": {
     "maxCognitive": 30,
     "maxCrap": 10000

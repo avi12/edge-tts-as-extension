@@ -1,0 +1,25 @@
+{
+  "printWidth": 120,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "quoteProps": "as-needed",
+  "trailingComma": "none",
+  "bracketSpacing": true,
+  "arrowParens": "avoid",
+  "endOfLine": "lf",
+  "sortImports": {
+    "sortSideEffects": true
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/.wxt/**",
+    "**/.output/**",
+    "**/.claude/**",
+    "**/bun.lock",
+    "research/edge-microsoft-voices/**",
+    "src/styles/cyberpunk.css",
+    "**/*.md"
+  ]
+}

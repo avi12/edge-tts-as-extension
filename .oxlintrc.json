@@ -7,5 +7,12 @@
   "rules": {
     "naming/convention": ["error", { "presets": ["webextension-manifest", "webextension-messages", "hook-names"] }]
   },
-  "ignorePatterns": [".output/**", ".wxt/**", ".claude/**", ".dev-profile/**", "research/edge-microsoft-voices/**", "node_modules/**"]
+  "ignorePatterns": [
+    ".output/**",
+    ".wxt/**",
+    ".claude/**",
+    ".dev-profile/**",
+    "research/edge-microsoft-voices/**",
+    "node_modules/**"
+  ]
 }

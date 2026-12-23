@@ -1,3 +1,4 @@
+import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "wxt";
 
 // WXT defaults to entrypoints at the repo root and public/ beside them; keeping everything under src/
@@ -6,7 +7,18 @@ import { defineConfig } from "wxt";
 export default defineConfig({
   srcDir: "src",
   publicDir: "src/public",
-  modules: ["@wxt-dev/module-svelte"],
+  vite: ({ mode }) => ({
+    plugins: [
+      svelte({
+        configFile: false,
+        preprocess: [vitePreprocess()]
+      })
+    ],
+    // Without "browser" Svelte resolves to its server build, and without the mode it ships its development checks
+    resolve: {
+      conditions: ["browser", mode]
+    }
+  }),
   manifest: {
     // Our store listing copy
     name: "Edge Read Aloud",
@@ -16,11 +28,7 @@ export default defineConfig({
     // shows no install-time warning, but "you must request host permissions before you can perform any
     // action on a host" - which is what the list below grants
     // https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#permissions
-    permissions: [
-      "declarativeNetRequestWithHostAccess",
-      "offscreen",
-      "storage"
-    ],
+    permissions: ["declarativeNetRequestWithHostAccess", "offscreen", "storage"],
     // The two hosts the client talks to, from research/README.md: the voice list stayed on bing, while
     // Edge 155 moved synthesis onto the CETO gateway. A match pattern's scheme is matched literally, and
     // Chrome's own doc lists only http, https and file - so the wss entry is ours, spelled out next to

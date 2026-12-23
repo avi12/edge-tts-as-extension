@@ -1,19 +1,30 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "wxt";
 
+import { fetchApiKey } from "./src/lib/google-tts/api-key";
+
+// WXT asks for the Vite config once per bundle, and one read serves them all
+let googleApiKey: Promise<string> | undefined;
+
 // WXT defaults to entrypoints at the repo root and public/ beside them; keeping everything under src/
 // is our layout choice, and publicDir has to be repointed to follow it
 // https://wxt.dev/guide/essentials/project-structure.html
 export default defineConfig({
   srcDir: "src",
   publicDir: "src/public",
-  vite: ({ mode }) => ({
-    plugins: [svelte({ configFile: false })],
-    // Without "browser" Svelte resolves to its server build, and without the mode it ships its development checks
-    resolve: {
-      conditions: ["browser", mode]
-    }
-  }),
+  async vite({ mode }) {
+    googleApiKey ??= fetchApiKey();
+    return {
+      plugins: [svelte({ configFile: false })],
+      define: {
+        "import.meta.env.GOOGLE_API_KEY": JSON.stringify(await googleApiKey)
+      },
+      // Without "browser" Svelte resolves to its server build, and without the mode it ships its development checks
+      resolve: {
+        conditions: ["browser", mode]
+      }
+    };
+  },
   manifest: {
     // Our store listing copy
     name: "Edge Read Aloud",

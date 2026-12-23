@@ -3,8 +3,9 @@
 Findings from the Gemini web app (`boq-gemini-web-uiserver`, build `tlZZnvZ56jI`) on 2026-12-22.
 The button now sits in the response's "…" menu.
 
-`gemini-probe.mjs` repeats the request from Node, signed out, and saves the audio. `gemini-channel.mjs`
-holds the channel it talks through, and `gemini-protobuf.mjs` the wire format of the messages.
+The extension speaks through this server too: `src/lib/google-tts/` holds the channel, the messages' wire
+format and the client. `gemini-probe.mjs` repeats the page's own request through them, signed out, and saves
+the audio.
 
 ## Where the code lives
 
@@ -54,7 +55,10 @@ The same flag that picks the speech server also picks its `beyond-a2a-narrator` 
 | Account | cookies, `Authorization`, `X-Goog-AuthUser` | nothing |
 
 The page moves messages past about 4 KB into follow-up POSTs. The server also takes them all in the
-URL: 60 sentences in one GET came back as 256 s of audio in 42 s.
+URL, 11 KB of it at least.
+
+The server closes the channel 45 seconds into a request, whatever is left of the text. English got through
+about 5,300 characters by then, Chinese through 1,000 to 1,170. The extension sends 500 at a time.
 
 ## The messages
 
@@ -64,13 +68,28 @@ Protobuf, one message per `reqN`. Field numbers are from the code, names are min
 | --- | --- |
 | Setup | `1` service, `2` logging, `293000` { `2` { `1` locale, `2` = 1 } }, `294000` { `2` = `bard`, `16` = `bard-web` }, `471476236` { `3` locale, `4` voice } |
 | Question (narrator only) | `471476236` { `1` = 1 (user), `2` what the user asked } |
-| Speech | `27801516` { `1` text, `3` locale, `4` voice, `10` encoding: `8` MP3, `7` Opus in Ogg } |
+| Speech | `27801516` { `1` text, `3` locale, `4` voice, `10` encoding: `8` MP3, `7` Opus in Ogg, `31` = 1 for word timings } |
 | End | `3` = true |
 
 Each response is `<length>\n[[id, ["<base64>"]]]`, holding `1` status (`1` done, `2` error), `2` error
 code, `3` error text, and `28599812` { `1` audio bytes, `2` end of data }.
 
 The audio is MP3, 24 kHz, mono, 64 kbps.
+
+### Without a locale
+
+Leave out both locales, and the synthesizer finds the language from the text: for Hebrew, French, Spanish,
+German, Italian, Dutch, Turkish, Russian and Japanese it named that language's voice, even when told `en-US`. It does need `294000` then,
+or it answers with an error.
+
+### Word timings
+
+Only the synthesizer sends them. Each is a `28599812` { `5` { `2` { `3` position }, `3` kind: `1` where a word
+starts, `2` where it ends, `4` seconds, a 64-bit float } }. The position counts Unicode characters, so an
+emoji is one.
+
+A pause belongs to the word after it: the first word of a sentence is timed up to 0.6 s before it is heard.
+That gap stays the same through a text, so the times do not drift.
 
 ## Narrator or synthesizer
 
@@ -80,6 +99,11 @@ The audio is MP3, 24 kHz, mono, 64 kbps.
 | Frames for the test sentence | 119 to 160 | 32 |
 | First audio | 0.3 to 0.8 s | about 0.3 s |
 | Takes the user's question | yes | no |
+| Word timings | no | yes |
+| Speed (`27801516` field `7`, a 32-bit float) | ignored | ignored |
+
+The extension uses the synthesizer, for its word timings. Nobody compared by ear whether a voice sounds the
+same in both.
 
 The live page received 123 and 128 frames for that sentence, which matches the narrator. Its first
 audio came 0.7 and 1.0 s after the request.
@@ -88,6 +112,8 @@ audio came 0.7 and 1.0 s after the request.
 
 `GetAvailableVoices` (RPC `ehqUIc`) lists them. It needs a signed-in page: signed out it answers code 7.
 The speech server itself accepts the names signed out, and quietly uses its default for a name it does not know.
+The table is Gemini's list. The synthesizer also speaks English as `lyra` and `nova`, but French as `E22`,
+`E20` or `E5` came back in the `orbit` voice, and Hebrew in an older one that has no name here.
 
 | Id | Shown as | Gender | en-US | fr-FR | he-IL |
 | --- | --- | --- | --- | --- | --- |
@@ -111,8 +137,10 @@ The speech server itself accepts the names signed out, and quietly uses its defa
 | --- | --- |
 | API key, no `Origin`, no `Referer`, Node's own `User-Agent` | OK |
 | API key with the page's headers | OK |
+| API key, `Origin` of an extension | OK, and `Access-Control-Allow-Origin` names that origin |
+| No API key, or a wrong one | `200`, then nothing until the server closes the channel after a minute |
 
-No cookie, token or origin was needed. The key was always sent, so what happens without it is untested.
+No cookie, token or origin was needed. Because any origin is let in, an extension needs no host permission for it.
 
 ## Dictation uses the same channel
 
@@ -123,6 +151,4 @@ audio goes up in extension `293101`. This was read from the code, not run.
 
 - The other three routes were read from the code, not run
 - The live request's own fields were not read. The layout comes from the code, and the server accepts it
-- Per-word timings exist in the older route's messages, behind a switch that is off. The speech
-  server route can ask for them (`27801516` field `31`), but the page ignores the answer
 - This is a private Google API: it can change or close at any time

@@ -13,8 +13,7 @@ Read Aloud is a hidden component extension, **Microsoft Voices**
 - `strings.mjs` - ASCII + UTF-16 `strings` for `msedge.dll`
 - `edge-microsoft-voices/` - the extracted extension sources (Microsoft copyright, kept for reference only)
 - `probe.mjs` - live probe of the service from Node, used to find which headers are required
-- `gemini.md` - a separate study of Gemini's Listen button, with `gemini-probe.mjs`, `gemini-channel.mjs` and
-  `gemini-protobuf.mjs`
+- `gemini.md` - a separate study of Gemini's Listen button, with `gemini-probe.mjs`
 
 ## The two secrets the extension does not hold
 

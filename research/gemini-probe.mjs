@@ -1,16 +1,15 @@
 // Live probe of the speech service behind Gemini's Listen button, built from what gemini.md describes.
 // Signed out: no cookies, no account, and the web API key is read from the public page on every run.
-// Usage: node research/gemini-probe.mjs <folder for the mp3 files>
+// Usage: bun research/gemini-probe.mjs <folder for the mp3 files>
 
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
 
-import { buildChannelUrl, readResponses } from "./gemini-channel.mjs";
-import { decodeMessage, encodeMessage } from "./gemini-protobuf.mjs";
+import { fetchApiKey } from "@/lib/google-tts/api-key";
+import { exchangeMessages } from "@/lib/google-tts/channel";
+import { decodeMessage, encodeMessage } from "@/lib/google-tts/protobuf";
 
-const PAGE_URL = "https://gemini.google.com/app";
-const API_KEY_PATTERN = /"VVlN6d":"([^"]+)"/;
 const REQUEST_TIMEOUT_MS = 150_000;
 
 const Service = Object.freeze({
@@ -57,8 +56,7 @@ const TtsRequestField = Object.freeze({
 });
 const ResponseField = Object.freeze({
   STATUS: 1,
-  ERROR_CODE: 2,
-  ERROR_DESCRIPTION: 3
+  ERROR_CODE: 2
 });
 const TtsResponseField = Object.freeze({
   AUDIO: 1,
@@ -134,17 +132,16 @@ function buildRequests({ service, voice }) {
   return isNarrator ? [setup, question, speech, endOfData] : [setup, speech, endOfData];
 }
 
-// The server keeps the channel open after the last frame, so the end has to come from the messages
-async function readAudio(body) {
+async function readAudio(responses) {
   const frames = [];
-  for await (const response of readResponses(body)) {
-    const status = response.get(ResponseField.STATUS);
+  for await (const response of responses) {
+    const status = response.getNumber(ResponseField.STATUS);
     if (status === ResponseStatus.ERROR) {
-      throw new Error(`${response.get(ResponseField.ERROR_CODE)} ${response.get(ResponseField.ERROR_DESCRIPTION)}`);
+      throw new Error(`The server answered error ${response.getNumber(ResponseField.ERROR_CODE)}`);
     }
 
-    const speech = decodeMessage(response.get(Extension.TTS_RESPONSE));
-    const bytes = speech.get(TtsResponseField.AUDIO);
+    const speech = decodeMessage(response.getBytes(Extension.TTS_RESPONSE));
+    const bytes = speech.getBytes(TtsResponseField.AUDIO);
     if (bytes) {
       frames.push({
         bytes,
@@ -152,7 +149,8 @@ async function readAudio(body) {
       });
     }
 
-    const isFinished = status === ResponseStatus.DONE || speech.get(TtsResponseField.IS_END_OF_DATA) === 1;
+    const isEndOfData = speech.getNumber(TtsResponseField.IS_END_OF_DATA) === 1;
+    const isFinished = isEndOfData || status === ResponseStatus.DONE;
     if (isFinished) {
       break;
     }
@@ -160,36 +158,24 @@ async function readAudio(body) {
   return frames;
 }
 
-async function readApiKey() {
-  const response = await fetch(PAGE_URL);
-  const [, apiKey] = API_KEY_PATTERN.exec(await response.text()) ?? [];
-  if (!apiKey) {
-    throw new Error("The page no longer carries VVlN6d");
-  }
-
-  return apiKey;
-}
-
 const [, , outputFolder] = process.argv;
 if (!outputFolder) {
   throw new Error("Pass a folder for the mp3 files");
 }
 
-const apiKey = await readApiKey();
+const apiKey = await fetchApiKey();
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
-  const requests = buildRequests(scenario);
+  const connection = new AbortController();
   const startedAt = performance.now();
-  const url = buildChannelUrl({
-    apiKey,
-    requests
-  });
-  const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  if (!response.ok) {
-    console.log(name, response.status);
-    continue;
-  }
+  const frames = await readAudio(
+    exchangeMessages({
+      apiKey,
+      messages: buildRequests(scenario),
+      signal: AbortSignal.any([connection.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+    })
+  );
+  connection.abort();
 
-  const frames = await readAudio(response.body);
   const mp3 = Buffer.concat(frames.map(({ bytes }) => bytes));
   await writeFile(join(outputFolder, `gemini-${name}.mp3`), mp3);
   console.log(name, {

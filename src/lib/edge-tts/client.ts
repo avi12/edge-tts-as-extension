@@ -47,10 +47,13 @@ const ABORT_EVENT = "abort";
 const CONNECT_ATTEMPTS = 4;
 const CONNECT_RETRY_DELAY_MS = 250;
 
-interface SynthesizeOptions extends Omit<PlayerSpeakRequest, "source"> {
+export interface SpeechOptions extends Omit<PlayerSpeakRequest, "source"> {
   onAudio: (chunk: Uint8Array<ArrayBuffer>) => void;
   onWordBoundary: (boundary: WordBoundary) => void;
   signal?: AbortSignal;
+}
+
+interface SynthesizeOptions extends SpeechOptions {
   outputFormat?: OutputFormat;
   openSocket?: (url: string) => WebSocket;
 }

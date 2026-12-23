@@ -2,7 +2,9 @@
   position: absolute;
   inset: 0;
   border: 3px solid transparent;
-  transition: border-color 160ms var(--narrator-ease), box-shadow 160ms var(--narrator-ease);
+  transition:
+    border-color 160ms var(--narrator-ease),
+    box-shadow 160ms var(--narrator-ease);
 }
 
 .play {

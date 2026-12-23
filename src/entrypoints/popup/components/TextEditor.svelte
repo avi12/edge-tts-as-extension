@@ -1,5 +1,8 @@
 <script lang="ts">
-  const { text, oninput }: {
+  const {
+    text,
+    oninput
+  }: {
     text: string;
     oninput: (text: string) => void;
   } = $props();

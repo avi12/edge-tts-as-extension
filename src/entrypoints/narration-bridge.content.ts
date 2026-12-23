@@ -1,6 +1,6 @@
-import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import { NARRATED_SITES } from "@/lib/narration/narrated-sites";
 import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-bridge";
+import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 
 // Every site a narrated page lives on - the list is in lib/narrated-sites.ts. This script carries a
 // page's requests to the background and the player's state back, and validates neither: the
@@ -21,11 +21,14 @@ export default defineContentScript({
       await speechMessenger.sendMessage(SpeechMessage.CONTROL, data);
     });
     narrationMessenger.onMessage(NarrationMessage.LIST_VOICES, () =>
-      speechMessenger.sendMessage(SpeechMessage.LIST_VOICES));
+      speechMessenger.sendMessage(SpeechMessage.LIST_VOICES)
+    );
     narrationMessenger.onMessage(NarrationMessage.GET_VOICE, () =>
-      speechMessenger.sendMessage(SpeechMessage.GET_VOICE));
+      speechMessenger.sendMessage(SpeechMessage.GET_VOICE)
+    );
     narrationMessenger.onMessage(NarrationMessage.SET_VOICE, ({ data }) =>
-      speechMessenger.sendMessage(SpeechMessage.SET_VOICE, data));
+      speechMessenger.sendMessage(SpeechMessage.SET_VOICE, data)
+    );
     // The page answers only while its runtime listens, and a page without one never answers at all -
     // waiting here would stall the background behind a frame that can never reply
     speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) => {

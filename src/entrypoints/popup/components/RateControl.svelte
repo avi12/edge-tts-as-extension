@@ -8,7 +8,10 @@
 </script>
 
 <script lang="ts">
-  const { rate, onchange }: {
+  const {
+    rate,
+    onchange
+  }: {
     rate: number;
     onchange: (rate: number) => void;
   } = $props();

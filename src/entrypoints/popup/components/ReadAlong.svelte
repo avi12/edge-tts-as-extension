@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { SpokenWord } from "@/lib/player/player-state";
 
-  const { text, word }: {
+  const {
+    text,
+    word
+  }: {
     text: string;
     word: SpokenWord | null;
   } = $props();

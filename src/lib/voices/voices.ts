@@ -1,6 +1,7 @@
+import { storage } from "wxt/utils/storage";
+
 import { fetchVoices, voicesSchema } from "@/lib/edge-tts/voice-list";
 import { z } from "@/lib/zod";
-import { storage } from "wxt/utils/storage";
 
 // Our cache window, not the service's: the list is 322 voices that change between Edge releases, so a
 // day saves the round trip without going stale in any way a user would notice

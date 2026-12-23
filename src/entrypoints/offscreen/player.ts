@@ -5,9 +5,9 @@ import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
 import { getErrorMessage } from "@/lib/errors";
-import { PlayerStatus } from "@/lib/player/player-status";
 import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/player/message-schemas";
 import { IDLE_STATE, type SpeakingState } from "@/lib/player/player-state";
+import { PlayerStatus } from "@/lib/player/player-status";
 import type { Prosody } from "@/lib/player/prosody";
 
 // The next four are ours, tuned for read-along highlighting, not the platform's: how often the spoken
@@ -54,10 +54,7 @@ function getBufferedEnd(sourceBuffer: SourceBuffer) {
   return buffered.length > 0 ? buffered.end(buffered.length - 1) : 0;
 }
 
-function tryAppendBuffer({ sourceBuffer, bytes }: {
-  sourceBuffer: SourceBuffer;
-  bytes: Uint8Array<ArrayBuffer>;
-}) {
+function tryAppendBuffer({ sourceBuffer, bytes }: { sourceBuffer: SourceBuffer; bytes: Uint8Array<ArrayBuffer> }) {
   try {
     sourceBuffer.appendBuffer(bytes);
     return true;
@@ -109,9 +106,9 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
 
     const word = currentWord
       ? {
-        start: currentWord.start + spokenOffset,
-        length: currentWord.length
-      }
+          start: currentWord.start + spokenOffset,
+          length: currentWord.length
+        }
       : null;
     const isNewWord = word?.start !== state.word?.start;
     if (isNewWord) {
@@ -178,10 +175,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
 
   // A SourceBuffer takes one append at a time, so appends are queued. Each resolves with the
   // timeline position where its bytes began
-  function createAppender({ sourceBuffer, signal }: {
-    sourceBuffer: SourceBuffer;
-    signal: AbortSignal;
-  }) {
+  function createAppender({ sourceBuffer, signal }: { sourceBuffer: SourceBuffer; signal: AbortSignal }) {
     let queue = Promise.resolve(0);
 
     async function appendBytes(bytes: Uint8Array<ArrayBuffer>) {
@@ -212,7 +206,14 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     };
   }
 
-  async function synthesizeChunk({ chunk, spokenText, voice, prosody, signal, appender }: {
+  async function synthesizeChunk({
+    chunk,
+    spokenText,
+    voice,
+    prosody,
+    signal,
+    appender
+  }: {
     chunk: TextChunk;
     spokenText: string;
     voice: string;
@@ -227,10 +228,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     });
     const pendingBoundaries: WordBoundary[] = [];
 
-    function placeWord({ boundary, startTime }: {
-      boundary: WordBoundary;
-      startTime: number;
-    }) {
+    function placeWord({ boundary, startTime }: { boundary: WordBoundary; startTime: number }) {
       const iWord = locateWord(boundary.text);
       if (iWord === null) {
         return;
@@ -284,7 +282,12 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     });
   }
 
-  async function streamText({ text, voice, prosody, signal }: PlayerVoiceChange & {
+  async function streamText({
+    text,
+    voice,
+    prosody,
+    signal
+  }: PlayerVoiceChange & {
     text: string;
     signal: AbortSignal;
   }) {

@@ -9,8 +9,7 @@ const VOICE_NAME_SUFFIX = / Online.*$/;
 const MULTILINGUAL_SUFFIX = /(?<=\p{Ll})Multilingual$/u;
 
 export function getVoiceName(voice: Voice) {
-  return voice.FriendlyName
-    .replace(VOICE_NAME_PREFIX, "")
+  return voice.FriendlyName.replace(VOICE_NAME_PREFIX, "")
     .replace(VOICE_NAME_SUFFIX, "")
     .replace(MULTILINGUAL_SUFFIX, " (Multilingual)");
 }

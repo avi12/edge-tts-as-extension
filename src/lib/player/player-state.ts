@@ -1,5 +1,6 @@
-import { PlayerStatus, ReadingSource } from "./player-status";
 import { z } from "@/lib/zod";
+
+import { PlayerStatus, ReadingSource } from "./player-status";
 
 const spokenWordSchema = z.object({
   start: z.int().nonnegative(),

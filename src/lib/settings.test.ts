@@ -1,7 +1,8 @@
-import { DEFAULT_SETTINGS, readDraft, readSettings } from "@/lib/settings";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";
+
+import { DEFAULT_SETTINGS, readDraft, readSettings } from "@/lib/settings";
 
 describe("stored settings", () => {
   beforeEach(() => {

@@ -1,9 +1,12 @@
-import { getDeclaredLanguage, parseNarrationScript, timeNarration } from "./narration";
 import { describe, expect, it } from "vitest";
+
+import { getDeclaredLanguage, parseNarrationScript, timeNarration } from "./narration";
 
 describe("parseNarrationScript", () => {
   it("strips cue markers and records where each cue starts", () => {
-    const { text, cues } = parseNarrationScript("The popup sends a request [[wire]] across the wire, then [[audio]]audio streams back");
+    const { text, cues } = parseNarrationScript(
+      "The popup sends a request [[wire]] across the wire, then [[audio]]audio streams back"
+    );
     expect(text).toBe("The popup sends a request across the wire, then audio streams back");
     expect(cues).toEqual([
       {
@@ -45,8 +48,19 @@ describe("timeNarration", () => {
         duration: 4
       })
     ).toEqual({
-      words: [[0, 0, 4], [0.5, 5, 4], [1, 11, 3], [1.5, 15, 3], [2, 20, 4], [2.5, 25, 3], [3, 29, 4]],
-      cues: [["box", 1, 11], ["wire", 2.5, 25]]
+      words: [
+        [0, 0, 4],
+        [0.5, 5, 4],
+        [1, 11, 3],
+        [1.5, 15, 3],
+        [2, 20, 4],
+        [2.5, 25, 3],
+        [3, 29, 4]
+      ],
+      cues: [
+        ["box", 1, 11],
+        ["wire", 2.5, 25]
+      ]
     });
   });
 
@@ -56,11 +70,13 @@ describe("timeNarration", () => {
       timeNarration({
         text,
         cues,
-        boundaries: [{
-          time: 0,
-          duration: 0.3,
-          text: "Done"
-        }],
+        boundaries: [
+          {
+            time: 0,
+            duration: 0.3,
+            text: "Done"
+          }
+        ],
         duration: 0.8
       }).cues
     ).toEqual([["end", 0.8, 5]]);
@@ -81,7 +97,12 @@ describe("timeNarration", () => {
         duration: 2
       })
     ).toEqual({
-      words: [[0, 0, 4], [0.5, 5, 3], [1, 10, 4], [1.5, 16, 4]],
+      words: [
+        [0, 0, 4],
+        [0.5, 5, 3],
+        [1, 10, 4],
+        [1.5, 16, 4]
+      ],
       cues: [["quote", 0.5, 5]]
     });
   });

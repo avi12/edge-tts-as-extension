@@ -1,5 +1,6 @@
-import { detectLanguage, pickVoice } from "./language";
 import { describe, expect, it } from "vitest";
+
+import { detectLanguage, pickVoice } from "./language";
 
 const VOICES = [
   ["en-US-AriaNeural", "en-US", "Female"],

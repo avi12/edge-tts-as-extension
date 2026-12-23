@@ -3,9 +3,10 @@
 // Text frames: "Header:value\r\n...\r\n\r\n<body>"
 // Binary frames: u16 big-endian header length, header text, audio bytes
 
+import { z } from "@/lib/zod";
+
 import { DEFAULT_OUTPUT_FORMAT, TICKS_PER_SECOND } from "./constants";
 import { unescapeXml } from "./ssml";
-import { z } from "@/lib/zod";
 
 // The paths audioStreamer.js sends (speech.config, ssml) and the ones it looks for in what comes back
 export enum FramePath {
@@ -59,15 +60,17 @@ const metadataSchema = z.object({
 // Offset and text.Text are the fields wordBoundary.js reads; Duration rides along in the same payload,
 // which Edge ignores. The SDK event above documents the same three under longer names - AudioOffset,
 // Duration and Text - and says offsets arrive "in ticks", the 100 ns unit TICKS_PER_SECOND divides by
-const wordBoundarySchema = z.object({
-  Offset: z.number(),
-  Duration: z.number(),
-  text: z.object({ Text: z.string() })
-}).transform(({ Offset: offset, Duration: duration, text }) => ({
-  time: offset / TICKS_PER_SECOND,
-  duration: duration / TICKS_PER_SECOND,
-  text: unescapeXml(text.Text)
-}));
+const wordBoundarySchema = z
+  .object({
+    Offset: z.number(),
+    Duration: z.number(),
+    text: z.object({ Text: z.string() })
+  })
+  .transform(({ Offset: offset, Duration: duration, text }) => ({
+    time: offset / TICKS_PER_SECOND,
+    duration: duration / TICKS_PER_SECOND,
+    text: unescapeXml(text.Text)
+  }));
 
 export type WordBoundary = z.infer<typeof wordBoundarySchema>;
 
@@ -81,10 +84,7 @@ function createTimestamp() {
   return `${new Date().toString()}Z`;
 }
 
-function formatTextFrame({ headers, body }: {
-  headers: Record<string, string>;
-  body: string;
-}) {
+function formatTextFrame({ headers, body }: { headers: Record<string, string>; body: string }) {
   let head = "";
   for (const [name, value] of Object.entries(headers)) {
     head += `${name}${HEADER_SEPARATOR}${value}${LINE_BREAK}`;
@@ -122,10 +122,7 @@ export function configMessage(outputFormat = DEFAULT_OUTPUT_FORMAT) {
   });
 }
 
-export function ssmlMessage({ requestId, ssml }: {
-  requestId: string;
-  ssml: string;
-}) {
+export function ssmlMessage({ requestId, ssml }: { requestId: string; ssml: string }) {
   return formatTextFrame({
     headers: {
       [Header.REQUEST_ID]: requestId,

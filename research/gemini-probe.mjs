@@ -5,6 +5,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
+
 import { z } from "zod";
 
 const PAGE_URL = "https://gemini.google.com/app";
@@ -22,53 +23,53 @@ const responsePayloadSchema = z.tuple([z.base64()]).refine(([data]) => data !== 
 
 const Service = {
   Narrator: "beyond-a2a-narrator",
-  Synthesizer: "synthesizer",
+  Synthesizer: "synthesizer"
 };
 const Extension = {
   UserInfo: 293_000,
   ClientInfo: 294_000,
   TtsRequest: 27_801_516,
   TtsResponse: 28_599_812,
-  Narrator: 471_476_236,
+  Narrator: 471_476_236
 };
 const RequestField = {
   Service: 1,
   IsLoggingEnabled: 2,
-  IsEndOfData: 3,
+  IsEndOfData: 3
 };
 const UserInfoField = { Locale: 2 };
 const LocaleField = {
   Code: 1,
-  Format: 2,
+  Format: 2
 };
 const ClientInfoField = {
   AppId: 2,
-  ClientName: 16,
+  ClientName: 16
 };
 const NarratorField = {
   Role: 1,
   Text: 2,
   Locale: 3,
-  Voice: 4,
+  Voice: 4
 };
 const TtsRequestField = {
   Text: 1,
   Locale: 3,
   Voice: 4,
-  AudioEncoding: 10,
+  AudioEncoding: 10
 };
 const ResponseField = {
   Status: 1,
   ErrorCode: 2,
-  ErrorDescription: 3,
+  ErrorDescription: 3
 };
 const TtsResponseField = {
   Audio: 1,
-  IsEndOfData: 2,
+  IsEndOfData: 2
 };
 const ResponseStatus = {
   Done: 1,
-  Error: 2,
+  Error: 2
 };
 const LOCALE_FORMAT_BCP47 = 1;
 const NARRATOR_ROLE_USER = 1;
@@ -77,7 +78,7 @@ const AUDIO_ENCODING_MP3 = 8;
 const WireType = {
   Varint: 0,
   Fixed64: 1,
-  Bytes: 2,
+  Bytes: 2
 };
 const WIRE_TYPES = 8;
 const FIXED64_BYTES = 8;
@@ -119,7 +120,7 @@ function decodeVarint({ bytes, start }) {
   }
   return {
     value: value + bytes[position] * scale,
-    end: position + 1,
+    end: position + 1
   };
 }
 
@@ -128,8 +129,8 @@ function decodeMessage(bytes = Buffer.alloc(0)) {
   let position = 0;
   while (position < bytes.length) {
     const tag = decodeVarint({
-       bytes,
-       start: position 
+      bytes,
+      start: position
     });
     const id = Math.floor(tag.value / WIRE_TYPES);
     const wireType = tag.value % WIRE_TYPES;
@@ -137,8 +138,8 @@ function decodeMessage(bytes = Buffer.alloc(0)) {
 
     if (wireType === WireType.Varint) {
       const number = decodeVarint({
-         bytes,
-         start: position 
+        bytes,
+        start: position
       });
       fields.set(id, number.value);
       position = number.end;
@@ -147,8 +148,8 @@ function decodeMessage(bytes = Buffer.alloc(0)) {
 
     if (wireType === WireType.Bytes) {
       const size = decodeVarint({
-         bytes,
-         start: position 
+        bytes,
+        start: position
       });
       position = size.end + size.value;
       fields.set(id, bytes.subarray(size.end, position));
@@ -162,15 +163,30 @@ function decodeMessage(bytes = Buffer.alloc(0)) {
 
 function buildRequests({ service, text, locale, voice, userQuery }) {
   const isNarrator = service === Service.Narrator;
-  const narratorVoice = encodeMessage([[NarratorField.Locale, locale], [NarratorField.Voice, voice]]);
-  const narratorQuestion = encodeMessage([[NarratorField.Role, NARRATOR_ROLE_USER], [NarratorField.Text, userQuery]]);
-  const localeInfo = encodeMessage([[LocaleField.Code, locale], [LocaleField.Format, LOCALE_FORMAT_BCP47]]);
+  const narratorVoice = encodeMessage([
+    [NarratorField.Locale, locale],
+    [NarratorField.Voice, voice]
+  ]);
+  const narratorQuestion = encodeMessage([
+    [NarratorField.Role, NARRATOR_ROLE_USER],
+    [NarratorField.Text, userQuery]
+  ]);
+  const localeInfo = encodeMessage([
+    [LocaleField.Code, locale],
+    [LocaleField.Format, LOCALE_FORMAT_BCP47]
+  ]);
   const setup = encodeMessage([
     [RequestField.Service, service],
     [RequestField.IsLoggingEnabled, false],
     [Extension.UserInfo, encodeMessage([[UserInfoField.Locale, localeInfo]])],
-    [Extension.ClientInfo, encodeMessage([[ClientInfoField.AppId, "bard"], [ClientInfoField.ClientName, "bard-web"]])],
-    [Extension.Narrator, isNarrator ? narratorVoice : undefined],
+    [
+      Extension.ClientInfo,
+      encodeMessage([
+        [ClientInfoField.AppId, "bard"],
+        [ClientInfoField.ClientName, "bard-web"]
+      ])
+    ],
+    [Extension.Narrator, isNarrator ? narratorVoice : undefined]
   ]);
   const speech = encodeMessage([
     [
@@ -179,9 +195,9 @@ function buildRequests({ service, text, locale, voice, userQuery }) {
         [TtsRequestField.Text, text],
         [TtsRequestField.Locale, locale],
         [TtsRequestField.Voice, voice],
-        [TtsRequestField.AudioEncoding, AUDIO_ENCODING_MP3],
-      ]),
-    ],
+        [TtsRequestField.AudioEncoding, AUDIO_ENCODING_MP3]
+      ])
+    ]
   ]);
   const endOfData = encodeMessage([[RequestField.IsEndOfData, true]]);
   if (!isNarrator || !userQuery) {
@@ -195,7 +211,7 @@ function buildChannelUrl({ apiKey, requests }) {
   const headers = [
     `X-Goog-Api-Key:${apiKey}`,
     `X-Server-Timeout:${SERVER_TIMEOUT_SECONDS}`,
-    "X-WebChannel-Content-Type:application/x-protobuf",
+    "X-WebChannel-Content-Type:application/x-protobuf"
   ];
   const messages = requests.map((request, i) => `req${i}___data__=${encodeURIComponent(request.toString("base64"))}`);
   const query = new URLSearchParams([
@@ -203,10 +219,10 @@ function buildChannelUrl({ apiKey, requests }) {
     ["RID", String(Math.floor(Math.random() * REQUEST_ID_LIMIT))],
     ["CVER", "22"],
     ["X-HTTP-Session-Id", "gsessionid"],
-    ["$httpHeaders", headers.map((header) => `${header}\r\n`).join("")],
+    ["$httpHeaders", headers.map(header => `${header}\r\n`).join("")],
     ["$req", [`count=${requests.length}`, "ofs=0", ...messages].join("&")],
     ["SID", "null"],
-    ["t", "1"],
+    ["t", "1"]
   ]);
   return `${CHANNEL_URL}?${query}`;
 }
@@ -253,7 +269,7 @@ async function readAudio(body) {
     if (bytes) {
       frames.push({
         bytes,
-        receivedAt: performance.now(),
+        receivedAt: performance.now()
       });
     }
 
@@ -284,38 +300,38 @@ const apiKey = await readApiKey();
 const sample = {
   text: "The quick brown fox jumps over the lazy dog. Then it takes a short nap in the sun.",
   locale: "en-US",
-  userQuery: "Tell me about the fox",
+  userQuery: "Tell me about the fox"
 };
 const scenarios = {
   narrator: {
-     service: Service.Narrator 
+    service: Service.Narrator
   },
   "narrator-orbit": {
     service: Service.Narrator,
-    voice: "orbit",
+    voice: "orbit"
   },
   synthesizer: {
-     service: Service.Synthesizer 
+    service: Service.Synthesizer
   },
   "synthesizer-orbit": {
     service: Service.Synthesizer,
-    voice: "orbit",
+    voice: "orbit"
   },
   "synthesizer-unknown-voice": {
     service: Service.Synthesizer,
-    voice: "nosuchvoice",
-  },
+    voice: "nosuchvoice"
+  }
 };
 
 for (const [name, scenario] of Object.entries(scenarios)) {
   const requests = buildRequests({
     ...sample,
-    ...scenario,
+    ...scenario
   });
   const startedAt = performance.now();
   const url = buildChannelUrl({
     apiKey,
-    requests,
+    requests
   });
   const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (!response.ok) {
@@ -330,6 +346,6 @@ for (const [name, scenario] of Object.entries(scenarios)) {
     frames: frames.length,
     bytes: mp3.length,
     firstAudioMs: Math.round(frames[0]?.receivedAt - startedAt),
-    lastAudioMs: Math.round(frames.at(-1)?.receivedAt - startedAt),
+    lastAudioMs: Math.round(frames.at(-1)?.receivedAt - startedAt)
   });
 }

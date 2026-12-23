@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+
+import { describe, expect, it } from "vitest";
+
 import {
   buildSsml,
   chunkText,
@@ -12,8 +16,6 @@ import {
   type WordBoundary
 } from ".";
 import { openEdgeSocket } from "./node-socket";
-import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
 
 const WINDOWS_EPOCH_OFFSET_SECONDS = 11_644_473_600;
 const TICKS_PER_SECOND = 10_000_000n;
@@ -115,7 +117,7 @@ describe("frames", () => {
   });
 
   it("unescapes words the SSML escaped", () => {
-    expect(unescapeXml("&lt;b&gt; &amp; &quot;it&apos;s&quot;")).toBe("<b> & \"it's\"");
+    expect(unescapeXml("&lt;b&gt; &amp; &quot;it&apos;s&quot;")).toBe('<b> & "it\'s"');
   });
 });
 

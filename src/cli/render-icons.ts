@@ -2,9 +2,10 @@
 // Renders the extension icon SVGs into the PNG sizes Edge uses: the manifest icons WXT picks up from
 // public/icon (16 toolbar, 32 Windows, 48 extensions page, 128 install dialog) and the 300 px Partner Center logo
 
-import { Resvg } from "@resvg/resvg-js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+
+import { Resvg } from "@resvg/resvg-js";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
 const ICON_SOURCE = path.join(ROOT, "src", "icon", "icon.svg");
@@ -21,18 +22,16 @@ const MANIFEST_ICON_SIZES = [SMALL_ICON_SIZE, 32, 48, 128];
 // https://learn.microsoft.com/microsoft-edge/extensions/publish/publish-extension#step-7-enter-store-listing-details-for-each-language
 const STORE_LOGO_SIZE = 300;
 
-async function renderPng({ source, size, destination }: {
-  source: string;
-  size: number;
-  destination: string;
-}) {
+async function renderPng({ source, size, destination }: { source: string; size: number; destination: string }) {
   const svg = await readFile(source, "utf8");
   const png = new Resvg(svg, {
     fitTo: {
       mode: "width",
       value: size
     }
-  }).render().asPng();
+  })
+    .render()
+    .asPng();
   await writeFile(destination, png);
   console.log(`${size}px  ${path.relative(ROOT, destination)}`);
 }

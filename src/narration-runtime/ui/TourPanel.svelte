@@ -1,10 +1,11 @@
 <script lang="ts">
+  import type { Voice } from "@/lib/edge-tts/voice-list";
+  import type { SpeakingState } from "@/lib/player/player-state";
+  import { PlayerStatus } from "@/lib/player/player-status";
+  import { getVoiceLabel } from "@/lib/voices/voice-names";
+
   import { interest } from "./interest";
   import { PanelAction } from "./panel-action";
-  import type { Voice } from "@/lib/edge-tts/voice-list";
-  import { PlayerStatus } from "@/lib/player/player-status";
-  import type { SpeakingState } from "@/lib/player/player-state";
-  import { getVoiceLabel } from "@/lib/voices/voice-names";
 
   const SUBTITLE_WORD = /\S+/g;
   // A voice id is the service's ShortName, spelled language-region-NameNeural, with Multilingual
@@ -22,7 +23,11 @@
     start: number;
   }
 
-  const { cardCount, onaction, onvoice }: {
+  const {
+    cardCount,
+    onaction,
+    onvoice
+  }: {
     cardCount: number;
     onaction: (action: PanelAction) => Promise<void>;
     onvoice: (voice: string) => Promise<void>;
@@ -169,7 +174,9 @@
         aria-label="Voice"
         popovertarget="voice-list"
         type="button"
-      >{pickedVoiceLabel}<span id="voice-tip" class="tip" aria-hidden="true" popover="hint">{pickedVoiceLabel}</span></button>
+      >
+        {pickedVoiceLabel}<span id="voice-tip" class="tip" aria-hidden="true" popover="hint">{pickedVoiceLabel}</span>
+      </button>
       <div bind:this={elVoiceList} id="voice-list" class="voice-list" ontoggle={onVoiceListToggle} popover="auto">
         <input
           bind:this={elVoiceSearch}
@@ -186,11 +193,11 @@
                 {@attach interest(`voice-tip-${option.shortName}`)}
                 onclick={() => pickVoice(option.shortName)}
                 type="button"
-              >{option.label}<span
-                id="voice-tip-{option.shortName}"
-                class="tip"
-                aria-hidden="true"
-                popover="hint">{option.label}</span></button>
+              >
+                {option.label}<span id="voice-tip-{option.shortName}" class="tip" aria-hidden="true" popover="hint">
+                  {option.label}
+                </span>
+              </button>
             </li>
           {/each}
         </ul>
@@ -200,10 +207,16 @@
     {/if}
   </header>
   <!-- A click on a word seeks, and the runtime that mounts this panel listens for it on the shadow root -->
-  <p bind:this={elSubtitle} class="subtitle" dir="auto" lang={locale ?? ""}
-  >{#each parts as part (part.start)}{part.gap}<span
-    data-spoken={part.start <= spokenStart && spokenStart < part.start + part.word.length ? "" : undefined}
-    data-start={part.start}>{part.word}</span>{/each}{trailingText}</p>
+  <p bind:this={elSubtitle} class="subtitle" dir="auto" lang={locale ?? ""}>
+    {#each parts as part (part.start)}
+      {part.gap}<span
+        data-spoken={part.start <= spokenStart && spokenStart < part.start + part.word.length ? "" : undefined}
+        data-start={part.start}
+      >
+        {part.word}
+      </span>
+    {/each}{trailingText}
+  </p>
   <p class="error">{reading?.error ?? ""}</p>
   <menu class="controls">
     <li data-action={PanelAction.TOUR}>
@@ -213,7 +226,9 @@
       </button>
     </li>
     <li data-action={PanelAction.PREVIOUS}>
-      <button {@attach interest("hint-previous")} onclick={() => onaction(PanelAction.PREVIOUS)} type="button">Prev</button>
+      <button {@attach interest("hint-previous")} onclick={() => onaction(PanelAction.PREVIOUS)} type="button">
+        Prev
+      </button>
       <span id="hint-previous" class="hint" popover="hint">Previous card</span>
     </li>
     <li data-action={PanelAction.BACK}>

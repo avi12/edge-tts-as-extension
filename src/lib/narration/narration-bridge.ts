@@ -1,10 +1,11 @@
+import { defineCustomEventMessaging } from "@webext-core/messaging/page";
+
 // The channel between a narrated page and the extension's bridge content script. Custom events cross
 // the page/extension world boundary, and this module is zod-free: the page side ships inside every
 // narrated artifact, and the background validates whatever the page asks for
 import type { Voice } from "@/lib/edge-tts/voice-list";
 import type { ControlCommand, SpeakRequest } from "@/lib/player/messages";
 import type { SpeakingState } from "@/lib/player/player-state";
-import { defineCustomEventMessaging } from "@webext-core/messaging/page";
 
 // Ours, named after the extension so it cannot collide with another custom event on a page it shares:
 // "only messengers of the same type (window vs custom event) and same namespace will communicate"

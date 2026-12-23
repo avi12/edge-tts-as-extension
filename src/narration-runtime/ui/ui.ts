@@ -1,12 +1,15 @@
+import { mount } from "svelte";
+
+import type { PlayerStatus } from "@/lib/player/player-status";
+
 import CardOverlay from "./CardOverlay.svelte";
+import type { PanelAction } from "./panel-action";
+import TourPanel from "./TourPanel.svelte";
+
 import overlayCss from "./overlay.css?raw";
 import pageCss from "./page.css?raw";
-import type { PanelAction } from "./panel-action";
 import panelCss from "./panel.css?raw";
 import themeCss from "./theme.css?raw";
-import TourPanel from "./TourPanel.svelte";
-import type { PlayerStatus } from "@/lib/player/player-status";
-import { mount } from "svelte";
 
 // An open root stays reachable through Element.shadowRoot, so a page's own script can find the panel;
 // either mode keeps the page's CSS out
@@ -30,10 +33,7 @@ enum HostKind {
 // The components carry no styles of their own: Svelte would put them in the document's head, which no
 // shadow root reads, so each root adopts the hand-written sheet instead
 // https://developer.mozilla.org/docs/Web/API/CSSStyleSheet/replaceSync
-function createShadowHost({ css, kind }: {
-  css: string;
-  kind: HostKind;
-}) {
+function createShadowHost({ css, kind }: { css: string; kind: HostKind }) {
   const elHost = document.createElement("span");
   elHost.setAttribute(HOST_ATTRIBUTE, kind);
   const shadowRoot = elHost.attachShadow({ mode: SHADOW_MODE });
@@ -46,10 +46,7 @@ function createShadowHost({ css, kind }: {
   };
 }
 
-export function createCardOverlay({ elCard, onPlay }: {
-  elCard: HTMLElement;
-  onPlay: () => Promise<void>;
-}) {
+export function createCardOverlay({ elCard, onPlay }: { elCard: HTMLElement; onPlay: () => Promise<void> }) {
   const { elHost, shadowRoot } = createShadowHost({
     css: overlayCss,
     kind: HostKind.OVERLAY
@@ -74,7 +71,12 @@ export function createCardOverlay({ elCard, onPlay }: {
   };
 }
 
-export function createTourPanel({ cardCount, onAction, onSeek, onVoice }: {
+export function createTourPanel({
+  cardCount,
+  onAction,
+  onSeek,
+  onVoice
+}: {
   cardCount: number;
   onAction: (action: PanelAction) => Promise<void>;
   onSeek: (start: number) => Promise<void>;

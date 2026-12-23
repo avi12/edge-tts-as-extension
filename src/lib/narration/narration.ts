@@ -5,6 +5,7 @@ import { detectLanguage } from "@/lib/edge-tts/language";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
+
 import type { CueTiming, WordTiming } from "./narration-clip";
 
 export enum NarrationAttribute {
@@ -20,7 +21,11 @@ export enum NarrationAttribute {
 // A card declares a language only where it says so itself: the writing system of its script, or a lang
 // attribute that is not simply the page's own. A card that declares nothing is read by the voice the
 // listener picked, whatever language that voice speaks
-export function getDeclaredLanguage({ text, cardLanguage, rootLanguage }: {
+export function getDeclaredLanguage({
+  text,
+  cardLanguage,
+  rootLanguage
+}: {
   text: string;
   cardLanguage: string | null;
   rootLanguage: string | null;
@@ -41,15 +46,12 @@ const CUE_MARKER = /\[\[([\w-]+)\]\]/g;
 const WHITESPACE_RUN = /\s+/g;
 const SPACE = " ";
 
-export interface Cue {
+interface Cue {
   name: string;
   start: number;
 }
 
-function appendSpokenPart({ spoken, part }: {
-  spoken: string;
-  part: string;
-}) {
+function appendSpokenPart({ spoken, part }: { spoken: string; part: string }) {
   const normalized = part.replace(WHITESPACE_RUN, SPACE);
   const isDoubleSpace = spoken.endsWith(SPACE) && normalized.startsWith(SPACE);
   const isLeadingSpace = spoken === "" && normalized.startsWith(SPACE);
@@ -91,7 +93,12 @@ function roundTime(seconds: number) {
   return Math.round(seconds * TIMING_PRECISION) / TIMING_PRECISION;
 }
 
-export function timeNarration({ text, cues, boundaries, duration }: {
+export function timeNarration({
+  text,
+  cues,
+  boundaries,
+  duration
+}: {
   text: string;
   cues: Cue[];
   boundaries: WordBoundary[];

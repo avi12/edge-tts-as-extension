@@ -25,8 +25,9 @@ export const SEC_MS_GEC_VERSION = `1-${EDGE_VERSION}`;
 // probe table in research/README.md has every combination. The string itself is what Edge on Windows
 // sends, zeroed minor versions and all
 const EDGE_MAJOR_VERSION = EDGE_VERSION.split(".")[0];
-export const EDGE_USER_AGENT = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 `
-  + `(KHTML, like Gecko) Chrome/${EDGE_MAJOR_VERSION}.0.0.0 Safari/537.36 Edg/${EDGE_MAJOR_VERSION}.0.0.0`;
+export const EDGE_USER_AGENT =
+  `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ` +
+  `(KHTML, like Gecko) Chrome/${EDGE_MAJOR_VERSION}.0.0.0 Safari/537.36 Edg/${EDGE_MAJOR_VERSION}.0.0.0`;
 
 // Two of the output formats the service documents, named as it spells them
 // https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#audio-outputs

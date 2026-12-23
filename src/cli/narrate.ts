@@ -3,7 +3,12 @@
 // audio, word timings and the narration runtime, so the page narrates itself in any browser.
 // --export also writes each clip as mp3 + timings JSON (for timing a Manim video to the voice)
 
-import { bundleRuntime } from "./runtime-bundle";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { parseArgs } from "node:util";
+
+import { parseHTML } from "linkedom";
+
 import {
   DEFAULT_PROSODY,
   DEFAULT_VOICE,
@@ -20,14 +25,12 @@ import {
   NarrationAttribute,
   parseNarrationScript
 } from "@/lib/narration/narration";
-import { recordClip } from "@/lib/narration/record-clip";
 import { type NarrationData, narrationDataSchema } from "@/lib/narration/narration-clip";
+import { recordClip } from "@/lib/narration/record-clip";
 import { rateSchema } from "@/lib/player/prosody";
 import { z } from "@/lib/zod";
-import { parseHTML } from "linkedom";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { parseArgs } from "node:util";
+
+import { bundleRuntime } from "./runtime-bundle";
 
 const USAGE = "Usage: bun run narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]";
 // A flag arrives as text, and out of range is a mistake worth stopping for
@@ -51,16 +54,17 @@ function readCards(html: string) {
     pinnedVoice: elCard.getAttribute(NarrationAttribute.VOICE),
     cardLanguage: elCard.closest("[lang]")?.getAttribute("lang") ?? null,
     rootLanguage,
-    cueNames: new Set([...elCard.querySelectorAll(`[${NarrationAttribute.CUE}]`)].map(elCue => elCue.getAttribute(NarrationAttribute.CUE) ?? ""))
+    cueNames: new Set(
+      [...elCard.querySelectorAll(`[${NarrationAttribute.CUE}]`)].map(
+        elCue => elCue.getAttribute(NarrationAttribute.CUE) ?? ""
+      )
+    )
   }));
 }
 
 type Card = ReturnType<typeof readCards>[number];
 
-function findVoice({ voices, voice }: {
-  voices: Voice[];
-  voice: string;
-}) {
+function findVoice({ voices, voice }: { voices: Voice[]; voice: string }) {
   const found = voices.find(candidate => candidate.ShortName === voice);
   if (!found) {
     throw new Error(`Unknown voice "${voice}" - use a ShortName like ${DEFAULT_VOICE}`);
@@ -71,11 +75,7 @@ function findVoice({ voices, voice }: {
 
 // A pinned voice wins; otherwise a non-Latin script names the language, then the nearest lang attribute
 // does. What the card asked for travels with the clip, so a live voice can answer the same way
-function chooseVoice({ card, voices, defaultVoice }: {
-  card: Card;
-  voices: Voice[];
-  defaultVoice: string;
-}) {
+function chooseVoice({ card, voices, defaultVoice }: { card: Card; voices: Voice[]; defaultVoice: string }) {
   if (card.pinnedVoice) {
     return {
       voice: findVoice({
@@ -93,11 +93,13 @@ function chooseVoice({ card, voices, defaultVoice }: {
   return {
     voice: findVoice({
       voices,
-      voice: recordedLanguage ? pickVoice({
-        voices,
-        locale: recordedLanguage,
-        preferredVoice: defaultVoice
-      }) : defaultVoice
+      voice: recordedLanguage
+        ? pickVoice({
+            voices,
+            locale: recordedLanguage,
+            preferredVoice: defaultVoice
+          })
+        : defaultVoice
     }),
     pinnedVoice: null,
     declaredLanguage: getDeclaredLanguage({
@@ -129,7 +131,10 @@ function toSlug(text: string) {
   return text.toLowerCase().replace(NON_SLUG_CHARACTERS, "-").slice(0, SLUG_LENGTH).replace(SURROUNDING_DASHES, "");
 }
 
-async function exportClips({ directory, clips }: {
+async function exportClips({
+  directory,
+  clips
+}: {
   directory: string;
   clips: Awaited<ReturnType<typeof recordClip>>[];
 }) {
@@ -152,11 +157,7 @@ async function exportClips({ directory, clips }: {
 // inside a script element, where a literal "</script" or "<!--" would close it early
 // https://html.spec.whatwg.org/multipage/scripting.html#data-block
 // https://html.spec.whatwg.org/multipage/scripting.html#restrictions-for-contents-of-script-elements
-function embedNarration({ html, data, runtime }: {
-  html: string;
-  data: NarrationData;
-  runtime: string;
-}) {
+function embedNarration({ html, data, runtime }: { html: string; data: NarrationData; runtime: string }) {
   const json = JSON.stringify(data).replaceAll("<", "\\u003c");
   const block = [
     BLOCK_START,
@@ -198,7 +199,9 @@ async function main() {
 
   const parsedRate = rateFlagSchema.safeParse(values.rate);
   if (!parsedRate.success) {
-    throw new Error(`--rate takes a speed multiplier from ${RATE_RANGE.MIN} to ${RATE_RANGE.MAX}, got "${values.rate}"`);
+    throw new Error(
+      `--rate takes a speed multiplier from ${RATE_RANGE.MIN} to ${RATE_RANGE.MAX}, got "${values.rate}"`
+    );
   }
 
   const voices = await fetchVoices();
@@ -234,7 +237,9 @@ async function main() {
       })
     });
     clips.push(synthesized);
-    console.log(`${iCard + 1}/${cards.length}  ${synthesized.clip.duration.toFixed(1)}s  ${synthesized.clip.voice}  cues: ${synthesized.clip.cues.map(([name, time]) => `${name}@${time}`).join(" ") || "-"}`);
+    console.log(
+      `${iCard + 1}/${cards.length}  ${synthesized.clip.duration.toFixed(1)}s  ${synthesized.clip.voice}  cues: ${synthesized.clip.cues.map(([name, time]) => `${name}@${time}`).join(" ") || "-"}`
+    );
   }
 
   if (values.export) {
@@ -246,7 +251,8 @@ async function main() {
 
   const output = values.out ? resolveFromCaller(values.out) : input;
   await writeFile(
-    output, embedNarration({
+    output,
+    embedNarration({
       html,
       data: narrationDataSchema.parse({ clips: clips.map(({ clip }) => clip) }),
       runtime: await bundleRuntime()

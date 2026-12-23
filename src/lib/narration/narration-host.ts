@@ -1,4 +1,5 @@
 import type { Voice } from "@/lib/edge-tts/voice-list";
+
 import type { NarrationClip } from "./narration-clip";
 
 // What a page's host records for one card: the parts of a NarrationClip that change with the voice
@@ -13,10 +14,7 @@ interface NarrationHost {
   // The pick is the host's to keep, so it outlives the page
   getVoice: () => Promise<string | null>;
   setVoice: (voice: string) => Promise<void>;
-  record: (request: {
-    text: string;
-    voice: string;
-  }) => Promise<HostRecording>;
+  record: (request: { text: string; voice: string }) => Promise<HostRecording>;
 }
 
 declare global {

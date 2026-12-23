@@ -4,7 +4,13 @@
   import type { Settings } from "@/lib/settings";
   import { getVoiceName } from "@/lib/voices/voice-names";
 
-  const { voices, voice, isMatchingLanguage, readingVoice, onchange }: {
+  const {
+    voices,
+    voice,
+    isMatchingLanguage,
+    readingVoice,
+    onchange
+  }: {
     voices: Voice[];
     voice: string;
     isMatchingLanguage: boolean;

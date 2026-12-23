@@ -1,15 +1,16 @@
-import type { NarrationEngine } from "@/narration-runtime/engines/engine";
-import { extensionVoices } from "./extension-voices";
-import { createLiveEngine } from "@/narration-runtime/engines/live-engine";
-import { PanelAction } from "@/narration-runtime/ui/panel-action";
-import { createRecordedEngine } from "@/narration-runtime/engines/recorded-engine";
-import { createCardOverlay, createTourPanel } from "@/narration-runtime/ui/ui";
 import type { Voice } from "@/lib/edge-tts/voice-list";
 import { NARRATION_CUE_EVENT, NarrationAttribute } from "@/lib/narration/narration";
-import { findNarrationHost, type HostRecording } from "@/lib/narration/narration-host";
-import { PlayerStatus } from "@/lib/player/player-status";
 import type { CueTiming, NarrationClip, NarrationData } from "@/lib/narration/narration-clip";
+import { findNarrationHost, type HostRecording } from "@/lib/narration/narration-host";
 import type { SpeakingState } from "@/lib/player/player-state";
+import { PlayerStatus } from "@/lib/player/player-status";
+import type { NarrationEngine } from "@/narration-runtime/engines/engine";
+import { createLiveEngine } from "@/narration-runtime/engines/live-engine";
+import { createRecordedEngine } from "@/narration-runtime/engines/recorded-engine";
+import { PanelAction } from "@/narration-runtime/ui/panel-action";
+import { createCardOverlay, createTourPanel } from "@/narration-runtime/ui/ui";
+
+import { extensionVoices } from "./extension-voices";
 
 // Ours: the headings a card is likely to carry, plus the skin's own card header class
 const HEADING_SELECTOR = "h1, h2, h3, h4, .card-head";
@@ -42,10 +43,7 @@ interface NarratedCard {
   overlay: ReturnType<typeof createCardOverlay>;
 }
 
-function getCardTitle({ elCard, iCard }: {
-  elCard: HTMLElement;
-  iCard: number;
-}) {
+function getCardTitle({ elCard, iCard }: { elCard: HTMLElement; iCard: number }) {
   const explicitTitle = elCard.getAttribute(NarrationAttribute.TITLE);
   const headingText = elCard.querySelector(HEADING_SELECTOR)?.textContent?.trim();
   return explicitTitle ?? headingText ?? `Part ${iCard + 1}`;
@@ -53,10 +51,7 @@ function getCardTitle({ elCard, iCard }: {
 
 // A cue is reached once the voice is on (or past) the word it sits before - by text position, which a
 // recorded clip and a live voice both report
-function getReachedCueNames({ clip, state }: {
-  clip: NarrationClip;
-  state: SpeakingState;
-}) {
+function getReachedCueNames({ clip, state }: { clip: NarrationClip; state: SpeakingState }) {
   const reachedCueNames = new Set<string>();
   const isFinished = state.status === PlayerStatus.FINISHED;
   const spokenStart = state.word?.start ?? -1;
@@ -70,10 +65,7 @@ function getReachedCueNames({ clip, state }: {
   return reachedCueNames;
 }
 
-function markCues({ card, state }: {
-  card: NarratedCard;
-  state: SpeakingState;
-}) {
+function markCues({ card, state }: { card: NarratedCard; state: SpeakingState }) {
   const cuedAttribute = card.elCard.getAttribute(NarrationAttribute.CUED) ?? "";
   const previouslyCued = new Set(cuedAttribute.split(CUE_SEPARATOR).filter(Boolean));
   const reachedCueNames = getReachedCueNames({
@@ -85,7 +77,10 @@ function markCues({ card, state }: {
   if (isCuedAttributeStale) {
     card.elCard.setAttribute(NarrationAttribute.CUED, reachedAttribute);
     for (const elCue of card.elCard.querySelectorAll(`[${NarrationAttribute.CUE}]`)) {
-      elCue.toggleAttribute(NarrationAttribute.CUE_REACHED, reachedCueNames.has(elCue.getAttribute(NarrationAttribute.CUE) ?? ""));
+      elCue.toggleAttribute(
+        NarrationAttribute.CUE_REACHED,
+        reachedCueNames.has(elCue.getAttribute(NarrationAttribute.CUE) ?? "")
+      );
     }
   }
 
@@ -101,10 +96,7 @@ function markCues({ card, state }: {
   }
 }
 
-function findBackTarget({ text, spokenStart }: {
-  text: string;
-  spokenStart: number;
-}) {
+function findBackTarget({ text, spokenStart }: { text: string; spokenStart: number }) {
   let target = 0;
   for (const match of text.matchAll(SENTENCE_START)) {
     const sentenceStart = match.index + match[0].length;
@@ -127,10 +119,7 @@ function getLanguage(locale: string) {
 }
 
 // A pinned voice is the author's call, and a voice can only take over a card it can read
-function canReadCard({ clip, voice }: {
-  clip: NarrationClip;
-  voice: Voice;
-}) {
+function canReadCard({ clip, voice }: { clip: NarrationClip; voice: Voice }) {
   if (clip.pinnedVoice) {
     return false;
   }
@@ -139,11 +128,7 @@ function canReadCard({ clip, voice }: {
 }
 
 // A cue's time follows the first word at or after it, as the narrate CLI times it
-function toHostClip({ clip, voice, recording }: {
-  clip: NarrationClip;
-  voice: Voice;
-  recording: HostRecording;
-}) {
+function toHostClip({ clip, voice, recording }: { clip: NarrationClip; voice: Voice; recording: HostRecording }) {
   const cues: CueTiming[] = [];
   for (const [name, , start] of clip.cues) {
     const firstWordAfterCue = recording.words.find(([, iWord]) => iWord >= start);
@@ -242,7 +227,9 @@ export function startNarration(data: NarrationData) {
     return canReadCard({
       clip,
       voice
-    }) ? voice : null;
+    })
+      ? voice
+      : null;
   }
 
   // A recording that fails falls back to the embedded one, so the card still speaks
@@ -259,14 +246,18 @@ export function startNarration(data: NarrationData) {
     const key = `${voice.ShortName}\n${clip.text}`;
     let recording = recordings.get(key);
     if (!recording) {
-      recording = host.record({
-        text: clip.text,
-        voice: voice.ShortName
-      }).then(hostRecording => toHostClip({
-        clip,
-        voice,
-        recording: hostRecording
-      }));
+      recording = host
+        .record({
+          text: clip.text,
+          voice: voice.ShortName
+        })
+        .then(hostRecording =>
+          toHostClip({
+            clip,
+            voice,
+            recording: hostRecording
+          })
+        );
       recordings.set(key, recording);
     }
 
@@ -287,14 +278,17 @@ export function startNarration(data: NarrationData) {
 
   function renderWithoutCard() {
     panel.render({
-      state: error === null ? null : {
-        status: PlayerStatus.ERROR,
-        text: "",
-        word: null,
-        error,
-        voice: null,
-        source: null
-      },
+      state:
+        error === null
+          ? null
+          : {
+              status: PlayerStatus.ERROR,
+              text: "",
+              word: null,
+              error,
+              voice: null,
+              source: null
+            },
       title: null,
       iCard: null,
       locale: null,
@@ -567,9 +561,11 @@ export function startNarration(data: NarrationData) {
 
   render();
 
-  void Promise.all([voiceSource.listVoices(), voiceSource.getVoice()]).then(([sourceVoices, savedVoice]) => {
-    voices = sourceVoices;
-    pickedVoice = savedVoice;
-    render();
-  }).catch((sourceError: unknown) => console.warn("Narration: no voices to offer", sourceError));
+  void Promise.all([voiceSource.listVoices(), voiceSource.getVoice()])
+    .then(([sourceVoices, savedVoice]) => {
+      voices = sourceVoices;
+      pickedVoice = savedVoice;
+      render();
+    })
+    .catch((sourceError: unknown) => console.warn("Narration: no voices to offer", sourceError));
 }

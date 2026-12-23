@@ -1,7 +1,8 @@
+import { z } from "@/lib/zod";
+
 import { Command } from "./command";
 import { ReadingSource } from "./player-status";
 import { prosodySchema, rateSchema } from "./prosody";
-import { z } from "@/lib/zod";
 
 // What crosses the bus in messages.ts, validated where it arrives. The schemas are kept apart from the
 // bus so that zod only reaches the extension's own contexts - the bridge content script, which imports
@@ -26,12 +27,7 @@ export const speakRequestSchema = z.object({
 export type SpeakRequest = z.infer<typeof speakRequestSchema>;
 
 // Every command that is not Speak carries no payload of its own
-export const controlCommandSchema = z.enum([
-  Command.STOP,
-  Command.PAUSE,
-  Command.RESUME,
-  Command.GET_STATE
-]);
+export const controlCommandSchema = z.enum([Command.STOP, Command.PAUSE, Command.RESUME, Command.GET_STATE]);
 
 export type ControlCommand = z.infer<typeof controlCommandSchema>;
 

@@ -1,3 +1,5 @@
+import type { Prosody } from "@/lib/player/prosody";
+
 import { type OutputFormat, SEC_MS_GEC_VERSION, SYNTHESIZE_URL, TRUSTED_CLIENT_TOKEN } from "./constants";
 import { secMsGec } from "./gec";
 import {
@@ -11,7 +13,6 @@ import {
   type WordBoundary
 } from "./protocol";
 import { buildSsml } from "./ssml";
-import type { Prosody } from "@/lib/player/prosody";
 
 // What each credential is called: Edge's audioStreamer.js hangs Ocp-Apim-Subscription-Key and
 // ConnectionId on the gateway url, and its native code names Sec-MS-GEC and Sec-MS-GEC-Version

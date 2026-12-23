@@ -6,13 +6,15 @@
 // PKCS#8 private key, which is also what fixes the extension's id for everyone who installs it
 // https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux#create
 
-import { getErrorMessage } from "@/lib/errors";
-import { z } from "@/lib/zod";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+
 import { zip } from "wxt";
+
+import { getErrorMessage } from "@/lib/errors";
+import { z } from "@/lib/zod";
 
 const BUILD_TARGET = "chrome-mv3";
 const OUTPUT_DIRECTORY = ".output";
@@ -49,7 +51,10 @@ async function findFile(candidates: (string | undefined)[]) {
       continue;
     }
 
-    const isFile = await stat(candidate).then(entry => entry.isFile(), () => false);
+    const isFile = await stat(candidate).then(
+      entry => entry.isFile(),
+      () => false
+    );
     if (isFile) {
       return candidate;
     }
@@ -58,10 +63,7 @@ async function findFile(candidates: (string | undefined)[]) {
   return null;
 }
 
-function run({ command, args }: {
-  command: string;
-  args: string[];
-}) {
+function run({ command, args }: { command: string; args: string[] }) {
   const result = spawnSync(command, args, { stdio: "inherit" });
   if (result.status !== 0) {
     throw new Error(`${command} ${args[0] ?? ""} failed`);
@@ -70,12 +72,12 @@ function run({ command, args }: {
 
 // A key the repo never carries: it is generated once, stays in gitignored keys/, and signing with the
 // same one keeps the extension's id stable across releases
-async function packCrx({ buildDirectory, crxPath }: {
-  buildDirectory: string;
-  crxPath: string;
-}) {
+async function packCrx({ buildDirectory, crxPath }: { buildDirectory: string; crxPath: string }) {
   const keyPath = resolveInProject(KEY_PATH);
-  const hasKey = await stat(keyPath).then(entry => entry.isFile(), () => false);
+  const hasKey = await stat(keyPath).then(
+    entry => entry.isFile(),
+    () => false
+  );
   if (!hasKey) {
     throw new Error(`No signing key at ${KEY_PATH} - generate one with "openssl genrsa -out ${KEY_PATH} 2048"`);
   }
@@ -132,7 +134,7 @@ async function main() {
       "--title",
       tag,
       ...notesArgs,
-      ...values.draft ? ["--draft"] : []
+      ...(values.draft ? ["--draft"] : [])
     ]
   });
   console.log(`Released ${tag} with ${path.basename(zipPath)} and ${path.basename(crxPath)}`);

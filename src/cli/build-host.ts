@@ -2,11 +2,14 @@
 // Writes what an app needs to host narrated pages: the narration runtime it embeds in each page
 // (narration-runtime.js) and the Node module that lists voices and records clips (narration-service.mjs)
 
-import { bundleRuntime } from "./runtime-bundle";
-import { getErrorMessage } from "@/lib/errors";
-import { build } from "esbuild";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+
+import { build } from "esbuild";
+
+import { getErrorMessage } from "@/lib/errors";
+
+import { bundleRuntime } from "./runtime-bundle";
 
 const USAGE = "Usage: bun run build:host <dir>";
 const SERVICE_ENTRY = path.join(import.meta.dirname, "..", "narration-host", "service.ts");

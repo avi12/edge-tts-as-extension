@@ -1,17 +1,15 @@
-import type { NarrationEngine, ReportState } from "./engine";
-import { PlayerStatus } from "@/lib/player/player-status";
 import type { NarrationClip } from "@/lib/narration/narration-clip";
 import type { SpokenWord } from "@/lib/player/player-state";
+import { PlayerStatus } from "@/lib/player/player-status";
+
+import type { NarrationEngine, ReportState } from "./engine";
 
 // Setting src runs the media element load algorithm, which rejects the play promise still in flight with
 // this name - an interruption, not a failure to report
 // https://html.spec.whatwg.org/multipage/media.html#media-load-algorithm
 const ABORT_ERROR = "AbortError";
 
-function getSpokenWord({ clip, seconds }: {
-  clip: NarrationClip;
-  seconds: number;
-}) {
+function getSpokenWord({ clip, seconds }: { clip: NarrationClip; seconds: number }) {
   let spokenWord: SpokenWord | null = null;
   for (const [time, start, length] of clip.words) {
     const isAhead = time > seconds;
@@ -114,10 +112,7 @@ export function createRecordedEngine(reportState: ReportState) {
   // A clip in another voice says the same text, so a switch picks it up at the word the last one was on.
   // A position set before the audio loads becomes where it starts playing
   // https://html.spec.whatwg.org/multipage/media.html#default-playback-start-position
-  async function playFrom({ nextClip, start: startText }: {
-    nextClip: NarrationClip;
-    start: number;
-  }) {
+  async function playFrom({ nextClip, start: startText }: { nextClip: NarrationClip; start: number }) {
     cancelAnimationFrame(frameRequest);
     clip = nextClip;
     error = null;

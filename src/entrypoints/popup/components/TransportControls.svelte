@@ -3,7 +3,11 @@
   import type { ControlCommand } from "@/lib/player/messages";
   import { isReadingStatus, PlayerStatus } from "@/lib/player/player-status";
 
-  const { status, onspeak, oncontrol }: {
+  const {
+    status,
+    onspeak,
+    oncontrol
+  }: {
     status: PlayerStatus;
     onspeak: () => void;
     oncontrol: (command: ControlCommand) => void;
@@ -60,7 +64,9 @@
 
     &:focus-visible {
       outline: none;
-      box-shadow: var(--cyber-active-ring), inset 0 0 0 2px var(--fg);
+      box-shadow:
+        var(--cyber-active-ring),
+        inset 0 0 0 2px var(--fg);
     }
 
     &:active:not(:disabled) {

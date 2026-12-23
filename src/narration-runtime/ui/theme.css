@@ -15,8 +15,7 @@
   --narrator-mark: light-dark(#00b3e6, #04323e);
   --narrator-glow: 0 0 14px light-dark(transparent, rgb(0 229 255 / 45%));
   --narrator-shadow:
-    3px 3px 0 light-dark(rgb(6 24 43 / 22%), transparent),
-    0 0 0 1px light-dark(transparent, rgb(0 229 255 / 24%)),
+    3px 3px 0 light-dark(rgb(6 24 43 / 22%), transparent), 0 0 0 1px light-dark(transparent, rgb(0 229 255 / 24%)),
     0 12px 32px light-dark(transparent, rgb(0 0 0 / 70%));
   --narrator-danger: light-dark(#c4004e, #ff2a4d);
   --narrator-sans: "Chakra Petch", system-ui, sans-serif;
@@ -36,15 +35,14 @@ button {
   border: 2px solid var(--narrator-ink);
   background: var(--narrator-ground);
   color: var(--narrator-ink);
-  clip-path:
-    polygon(
-      var(--narrator-chamfer) 0,
-      100% 0,
-      100% calc(100% - var(--narrator-chamfer)),
-      calc(100% - var(--narrator-chamfer)) 100%,
-      0 100%,
-      0 var(--narrator-chamfer)
-    );
+  clip-path: polygon(
+    var(--narrator-chamfer) 0,
+    100% 0,
+    100% calc(100% - var(--narrator-chamfer)),
+    calc(100% - var(--narrator-chamfer)) 100%,
+    0 100%,
+    0 var(--narrator-chamfer)
+  );
   font: 600 11px/1 var(--narrator-sans);
   letter-spacing: 0.08em;
   text-transform: uppercase;

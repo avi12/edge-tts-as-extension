@@ -1,12 +1,9 @@
-import type { Voice } from "@/lib/edge-tts/voice-list";
-import type {
-  ControlCommand,
-  PlayerSpeakRequest,
-  PlayerVoiceChange,
-  SpeakRequest
-} from "./message-schemas";
-import type { SpeakingState } from "./player-state";
 import { defineExtensionMessaging } from "@webext-core/messaging";
+
+import type { Voice } from "@/lib/edge-tts/voice-list";
+
+import type { ControlCommand, PlayerSpeakRequest, PlayerVoiceChange, SpeakRequest } from "./message-schemas";
+import type { SpeakingState } from "./player-state";
 
 export type { ControlCommand, SpeakRequest };
 

@@ -1,9 +1,10 @@
+import { storage } from "wxt/utils/storage";
+
 import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
 import { voiceNameSchema } from "@/lib/player/message-schemas";
 import { rateSchema } from "@/lib/player/prosody";
 import { z } from "@/lib/zod";
-import { storage } from "wxt/utils/storage";
 
 // Each field falls back on its own, so settings stored before a field existed still load. Two of the
 // fallbacks come from lib/edge-tts (the default voice and the neutral prosody rate); language matching

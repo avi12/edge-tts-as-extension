@@ -8,6 +8,7 @@ import {
   type WordBoundary
 } from "@/lib/edge-tts";
 import { openEdgeSocket } from "@/lib/edge-tts/node-socket";
+
 import { parseNarrationScript, timeNarration } from "./narration";
 import type { NarrationClip } from "./narration-clip";
 
@@ -17,7 +18,13 @@ const BITS_PER_BYTE = 8;
 
 // Node only: the narrate CLI records every card of a page with it, and a page's host records one card
 // in the voice its listener picked
-export async function recordClip({ script, voice, pinnedVoice, declaredLanguage, rate = DEFAULT_PROSODY.rate }: {
+export async function recordClip({
+  script,
+  voice,
+  pinnedVoice,
+  declaredLanguage,
+  rate = DEFAULT_PROSODY.rate
+}: {
   script: string;
   voice: Voice;
   pinnedVoice: string | null;
@@ -43,7 +50,7 @@ export async function recordClip({ script, voice, pinnedVoice, declaredLanguage,
   // The format asked for above is a constant bit rate mp3 (its name states the rate), so the length
   // of the audio is bytes over that rate - no decoding, and it matches what the browser reports
   // https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#audio-outputs
-  const duration = audio.byteLength * BITS_PER_BYTE / MP3_BITS_PER_SECOND;
+  const duration = (audio.byteLength * BITS_PER_BYTE) / MP3_BITS_PER_SECOND;
   const clip: NarrationClip = {
     // The clip rides inside the page as a base64 data url, the form RFC 2397 defines, so a narrated
     // page needs no second request and survives being copied anywhere

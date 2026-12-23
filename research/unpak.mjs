@@ -22,17 +22,21 @@ function hasMagic({ data, magic }) {
 }
 
 function decompress(data) {
-  if (hasMagic({
-    data,
-    magic: GZIP_MAGIC
-  })) {
+  if (
+    hasMagic({
+      data,
+      magic: GZIP_MAGIC
+    })
+  ) {
     return zlib.gunzipSync(data);
   }
 
-  if (hasMagic({
-    data,
-    magic: BROTLI_MAGIC
-  })) {
+  if (
+    hasMagic({
+      data,
+      magic: BROTLI_MAGIC
+    })
+  ) {
     return zlib.brotliDecompressSync(data.subarray(BROTLI_HEADER_SIZE));
   }
 

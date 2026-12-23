@@ -12,11 +12,7 @@ export interface TextChunk {
   start: number;
 }
 
-function findChunkEnd({ text, iStart, maxLength }: {
-  text: string;
-  iStart: number;
-  maxLength: number;
-}) {
+function findChunkEnd({ text, iStart, maxLength }: { text: string; iStart: number; maxLength: number }) {
   const iLimit = Math.min(iStart + maxLength, text.length);
   const isLastChunk = iLimit === text.length;
   if (isLastChunk) {
@@ -38,10 +34,7 @@ function findChunkEnd({ text, iStart, maxLength }: {
   return iLimit;
 }
 
-export function chunkText({ text, maxLength = MAX_CHUNK_LENGTH }: {
-  text: string;
-  maxLength?: number;
-}) {
+export function chunkText({ text, maxLength = MAX_CHUNK_LENGTH }: { text: string; maxLength?: number }) {
   const chunks: TextChunk[] = [];
   let iStart = 0;
   while (iStart < text.length) {

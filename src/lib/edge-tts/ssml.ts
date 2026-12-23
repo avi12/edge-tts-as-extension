@@ -5,20 +5,20 @@ import type { Prosody } from "@/lib/player/prosody";
 
 // The five predefined entities of XML 1.0 section 4.6, which is all the escaping an SSML body needs
 // https://www.w3.org/TR/xml/#sec-predefined-ent
-type XmlSpecialCharacter = "<" | ">" | "&" | "\"" | "'";
+type XmlSpecialCharacter = "<" | ">" | "&" | '"' | "'";
 type XmlEntity = "&lt;" | "&gt;" | "&amp;" | "&quot;" | "&apos;";
 
 const XML_ESCAPES: Record<XmlSpecialCharacter, XmlEntity> & Record<string, XmlEntity> = {
   "<": "&lt;",
   ">": "&gt;",
   "&": "&amp;",
-  "\"": "&quot;",
+  '"': "&quot;",
   "'": "&apos;"
 };
 
 // Edge's own ssml.js replaces each of these with the ASCII quote it stands for. Its list is a
 // judgement call rather than a closed set, so the table is read by any character
-type AsciiQuote = "'" | "\"";
+type AsciiQuote = "'" | '"';
 
 const STRAIGHT_QUOTES: Record<string, AsciiQuote> = {
   "‘": "'",
@@ -26,11 +26,11 @@ const STRAIGHT_QUOTES: Record<string, AsciiQuote> = {
   "‛": "'",
   "‚": "'",
   "′": "'",
-  "“": "\"",
-  "”": "\"",
-  "„": "\"",
-  "‟": "\"",
-  "″": "\""
+  "“": '"',
+  "”": '"',
+  "„": '"',
+  "‟": '"',
+  "″": '"'
 };
 
 // Control characters other than tab/newline/carriage return break the service - Edge's ssml.js draws
@@ -89,10 +89,7 @@ export function unescapeXml(text: string) {
   return text.replace(XML_ENTITIES, entity => XML_UNESCAPES[entity] ?? entity);
 }
 
-function formatSigned({ value, unit }: {
-  value: number;
-  unit: string;
-}) {
+function formatSigned({ value, unit }: { value: number; unit: string }) {
   const sign = value < 0 ? "" : "+";
   return `${sign}${Math.round(value)}${unit}`;
 }
@@ -109,7 +106,11 @@ function getVoiceLocale(voice: string) {
   return voice.split(LOCALE_SEPARATOR).slice(0, VOICE_LOCALE_PARTS).join(LOCALE_SEPARATOR);
 }
 
-export function buildSsml({ text, voice, prosody = DEFAULT_PROSODY }: {
+export function buildSsml({
+  text,
+  voice,
+  prosody = DEFAULT_PROSODY
+}: {
   text: string;
   voice: string;
   prosody?: Prosody;
@@ -120,9 +121,11 @@ export function buildSsml({ text, voice, prosody = DEFAULT_PROSODY }: {
   });
   const rate = formatRelativePercent(prosody.rate);
   const volume = formatRelativePercent(prosody.volume);
-  return `<speak version='1.0' xmlns='${SSML_NAMESPACE}' xml:lang='${getVoiceLocale(voice)}'>`
-    + `<voice name='${voice}'>`
-    + `<prosody pitch='${pitch}' rate='${rate}' volume='${volume}'>`
-    + escapeXml(sanitizeText(text))
-    + `</prosody></voice></speak>`;
+  return (
+    `<speak version='1.0' xmlns='${SSML_NAMESPACE}' xml:lang='${getVoiceLocale(voice)}'>` +
+    `<voice name='${voice}'>` +
+    `<prosody pitch='${pitch}' rate='${rate}' volume='${volume}'>` +
+    escapeXml(sanitizeText(text)) +
+    `</prosody></voice></speak>`
+  );
 }

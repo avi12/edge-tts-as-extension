@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
+  import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
+
   import ErrorMessage from "./components/ErrorMessage.svelte";
   import RateControl from "./components/RateControl.svelte";
   import ReadAlong from "./components/ReadAlong.svelte";
@@ -6,22 +10,11 @@
   import TextEditor from "./components/TextEditor.svelte";
   import TransportControls from "./components/TransportControls.svelte";
   import VoicePicker from "./components/VoicePicker.svelte";
-  import {
-    control,
-    popup,
-    speak,
-    startPopup,
-    updateSettings,
-    updateText
-  } from "./popup-state.svelte";
-  import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
-  import { onMount } from "svelte";
+  import { control, popup, speak, startPopup, updateSettings, updateText } from "./popup-state.svelte";
 
   // A page's narration drives the same player, so the read-along pane is only for the popup's own
   // reading - otherwise the text you typed would be replaced by whatever the page is saying
-  const isReadingHere = $derived(
-    isReadingStatus(popup.player.status) && popup.player.source === ReadingSource.POPUP
-  );
+  const isReadingHere = $derived(isReadingStatus(popup.player.status) && popup.player.source === ReadingSource.POPUP);
   const readingVoice = $derived(popup.voices.find(voice => voice.ShortName === popup.player.voice));
 
   onMount(startPopup);

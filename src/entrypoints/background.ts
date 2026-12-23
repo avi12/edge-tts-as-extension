@@ -1,9 +1,7 @@
-import { Command } from "@/lib/player/command";
 import { EDGE_USER_AGENT, SYNTHESIZE_HOST } from "@/lib/edge-tts/constants";
 import { detectLanguage, pickVoice } from "@/lib/edge-tts/language";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
-import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
-import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
+import { Command } from "@/lib/player/command";
 import {
   type ControlCommand,
   controlCommandSchema,
@@ -11,7 +9,9 @@ import {
   speakRequestSchema,
   voiceNameSchema
 } from "@/lib/player/message-schemas";
+import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/player/player-state";
+import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
 import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
 import { loadVoices } from "@/lib/voices/voices";
 import { z } from "@/lib/zod";
@@ -68,7 +68,11 @@ let readingLocale: string | undefined;
 // initiatorDomains narrows the rule to this extension's own origin and resourceTypes to the handshake
 // https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#dynamic-and-session-rules
 async function installHeaderRule() {
-  const { HeaderOperation: headerOperation, ResourceType: resourceType, RuleActionType: ruleActionType } = browser.declarativeNetRequest;
+  const {
+    HeaderOperation: headerOperation,
+    ResourceType: resourceType,
+    RuleActionType: ruleActionType
+  } = browser.declarativeNetRequest;
   await browser.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [HEADER_RULE_ID],
     addRules: [
@@ -130,7 +134,12 @@ async function ensureOffscreen() {
 }
 
 // Without the voice list there is nothing to switch to, so the picked voice reads
-async function chooseVoice({ text, voice, isMatchingLanguage, locale }: {
+async function chooseVoice({
+  text,
+  voice,
+  isMatchingLanguage,
+  locale
+}: {
   text: string;
   voice: string;
   isMatchingLanguage: boolean;
@@ -148,10 +157,7 @@ async function chooseVoice({ text, voice, isMatchingLanguage, locale }: {
   });
 }
 
-async function speak({ request, source }: {
-  request: SpeakRequest;
-  source: ReadingSource;
-}) {
+async function speak({ request, source }: { request: SpeakRequest; source: ReadingSource }) {
   const text = request.text.trim();
   if (!text) {
     return IDLE_STATE;
@@ -219,16 +225,13 @@ async function control(command: ControlCommand) {
 }
 
 // A narrated page reaches this through the bridge content script, so what it asks for is page data
-function speakValidated({ request, source }: {
-  request: unknown;
-  source: ReadingSource;
-}) {
+function speakValidated({ request, source }: { request: unknown; source: ReadingSource }) {
   const parsed = speakRequestSchema.safeParse(request);
   return parsed.success
     ? speak({
-      request: parsed.data,
-      source
-    })
+        request: parsed.data,
+        source
+      })
     : Promise.resolve(IDLE_STATE);
 }
 
@@ -270,7 +273,8 @@ export default defineBackground(async () => {
     return controlValidated(data);
   });
   speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) =>
-    relayStateToFrame(speakingStateSchema.parse(data)));
+    relayStateToFrame(speakingStateSchema.parse(data))
+  );
   speechMessenger.onMessage(SpeechMessage.LIST_VOICES, () => loadVoices());
   speechMessenger.onMessage(SpeechMessage.GET_VOICE, async () => (await readSettings()).voice);
   speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data }) => {
@@ -291,12 +295,13 @@ export default defineBackground(async () => {
     }
 
     const { type } = parsed.data;
-    const answer = type === Command.SPEAK
-      ? speak({
-        request: parsed.data,
-        source: ReadingSource.EXTENSION
-      })
-      : control(type);
+    const answer =
+      type === Command.SPEAK
+        ? speak({
+            request: parsed.data,
+            source: ReadingSource.EXTENSION
+          })
+        : control(type);
     // Chrome keeps sendResponse alive only for a listener that returned true synchronously, so the
     // answer rides the promise instead of an await here - "return a literal true (not just a truthy
     // value) ... will keep the message channel open to the other end until sendResponse is called"

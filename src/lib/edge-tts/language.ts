@@ -27,10 +27,7 @@ const LATIN_LETTER = /\p{Script=Latin}/gu;
 const LOCALE_SEPARATOR = "-";
 const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z\d]{2,8})*$/i;
 
-function countMatches({ text, pattern }: {
-  text: string;
-  pattern: RegExp;
-}) {
+function countMatches({ text, pattern }: { text: string; pattern: RegExp }) {
   return text.match(pattern)?.length ?? 0;
 }
 
@@ -72,7 +69,11 @@ function getLikelyLocale(locale: string) {
 
 // Keeps the preferred voice when it already speaks the language, otherwise the closest voice that does:
 // the exact locale asked for first, then the preferred voice's gender
-export function pickVoice({ voices, locale, preferredVoice }: {
+export function pickVoice({
+  voices,
+  locale,
+  preferredVoice
+}: {
   voices: Voice[];
   locale: string;
   preferredVoice: string;
@@ -94,9 +95,10 @@ export function pickVoice({ voices, locale, preferredVoice }: {
   }
 
   const fluentVoices = voices.filter(voice => getLanguage(voice.Locale) === language);
-  const bestVoice = fluentVoices.find(voice => isExactLocale(voice) && isSameGender(voice))
-    ?? fluentVoices.find(isExactLocale)
-    ?? fluentVoices.find(isSameGender)
-    ?? fluentVoices[0];
+  const bestVoice =
+    fluentVoices.find(voice => isExactLocale(voice) && isSameGender(voice)) ??
+    fluentVoices.find(isExactLocale) ??
+    fluentVoices.find(isSameGender) ??
+    fluentVoices[0];
   return bestVoice?.ShortName ?? preferredVoice;
 }

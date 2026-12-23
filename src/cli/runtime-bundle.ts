@@ -1,6 +1,7 @@
-import { build, type Plugin } from "esbuild";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+
+import { build, type Plugin } from "esbuild";
 import { compile } from "svelte/compiler";
 
 const RUNTIME_ENTRY = path.join(import.meta.dirname, "..", "narration-runtime", "runtime.ts");
@@ -35,13 +36,16 @@ const rawTextPlugin: Plugin = {
       path: path.join(args.resolveDir, args.path.replace(RAW_SUFFIX, "")),
       namespace: RAW_NAMESPACE
     }));
-    pluginBuild.onLoad({
-      filter: /.*/,
-      namespace: RAW_NAMESPACE
-    }, async args => ({
-      contents: await readFile(args.path, "utf8"),
-      loader: "text"
-    }));
+    pluginBuild.onLoad(
+      {
+        filter: /.*/,
+        namespace: RAW_NAMESPACE
+      },
+      async args => ({
+        contents: await readFile(args.path, "utf8"),
+        loader: "text"
+      })
+    );
   }
 };
 

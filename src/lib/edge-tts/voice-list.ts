@@ -1,5 +1,6 @@
-import { TRUSTED_CLIENT_TOKEN, VOICES_URL } from "./constants";
 import { z } from "@/lib/zod";
+
+import { TRUSTED_CLIENT_TOKEN, VOICES_URL } from "./constants";
 
 // The fields are the service's own, documented under "Get a list of voices" - Gender is only ever
 // Female or Male in today's 322 voices, but the vocabulary is the service's to extend

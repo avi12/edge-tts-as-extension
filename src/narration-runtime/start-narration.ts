@@ -1,15 +1,15 @@
-import type { NarrationEngine } from "./engine";
+import type { NarrationEngine } from "@/narration-runtime/engines/engine";
 import { extensionVoices } from "./extension-voices";
-import { createLiveEngine } from "./live-engine";
-import { PanelAction } from "./panel-action";
-import { createRecordedEngine } from "./recorded-engine";
-import { createCardOverlay, createTourPanel } from "./ui";
+import { createLiveEngine } from "@/narration-runtime/engines/live-engine";
+import { PanelAction } from "@/narration-runtime/ui/panel-action";
+import { createRecordedEngine } from "@/narration-runtime/engines/recorded-engine";
+import { createCardOverlay, createTourPanel } from "@/narration-runtime/ui/ui";
 import type { Voice } from "@/lib/edge-tts/voice-list";
-import { NARRATION_CUE_EVENT, NarrationAttribute } from "@/lib/narration";
-import { findNarrationHost, type HostRecording } from "@/lib/narration-host";
-import { PlayerStatus } from "@/lib/player-status";
-import type { CueTiming, NarrationClip, NarrationData } from "@/lib/schemas/narration-clip";
-import type { SpeakingState } from "@/lib/schemas/player-state";
+import { NARRATION_CUE_EVENT, NarrationAttribute } from "@/lib/narration/narration";
+import { findNarrationHost, type HostRecording } from "@/lib/narration/narration-host";
+import { PlayerStatus } from "@/lib/player/player-status";
+import type { CueTiming, NarrationClip, NarrationData } from "@/lib/narration/narration-clip";
+import type { SpeakingState } from "@/lib/player/player-state";
 
 // Ours: the headings a card is likely to carry, plus the skin's own card header class
 const HEADING_SELECTOR = "h1, h2, h3, h4, .card-head";

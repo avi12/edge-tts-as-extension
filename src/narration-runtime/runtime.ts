@@ -1,6 +1,6 @@
 import { startNarration } from "./start-narration";
-import { NARRATION_DATA_ID } from "@/lib/narration";
-import type { NarrationData } from "@/lib/schemas/narration-clip";
+import { NARRATION_DATA_ID } from "@/lib/narration/narration";
+import type { NarrationData } from "@/lib/narration/narration-clip";
 
 function readNarrationData() {
   const json = document.getElementById(NARRATION_DATA_ID)?.textContent;

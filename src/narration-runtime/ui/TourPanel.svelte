@@ -2,9 +2,9 @@
   import { interest } from "./interest";
   import { PanelAction } from "./panel-action";
   import type { Voice } from "@/lib/edge-tts/voice-list";
-  import { PlayerStatus } from "@/lib/player-status";
-  import type { SpeakingState } from "@/lib/schemas/player-state";
-  import { getVoiceLabel } from "@/lib/voice-names";
+  import { PlayerStatus } from "@/lib/player/player-status";
+  import type { SpeakingState } from "@/lib/player/player-state";
+  import { getVoiceLabel } from "@/lib/voices/voice-names";
 
   const SUBTITLE_WORD = /\S+/g;
   // A voice id is the service's ShortName, spelled language-region-NameNeural, with Multilingual

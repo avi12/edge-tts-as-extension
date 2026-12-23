@@ -1,5 +1,5 @@
-import { NARRATED_SITES } from "@/lib/narrated-sites";
-import { NARRATION_DATA_ID, NarrationAttribute } from "@/lib/narration";
+import { NARRATED_SITES } from "@/lib/narration/narrated-sites";
+import { NARRATION_DATA_ID, NarrationAttribute } from "@/lib/narration/narration";
 import { readPageClips } from "@/narration-runtime/page-clips";
 import { startNarration } from "@/narration-runtime/start-narration";
 

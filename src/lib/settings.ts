@@ -1,7 +1,7 @@
 import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
-import { voiceNameSchema } from "@/lib/schemas/messages";
-import { rateSchema } from "@/lib/schemas/prosody";
+import { voiceNameSchema } from "@/lib/player/message-schemas";
+import { rateSchema } from "@/lib/player/prosody";
 import { z } from "@/lib/zod";
 import { storage } from "wxt/utils/storage";
 

@@ -1,4 +1,4 @@
-import type { Prosody } from "@/lib/schemas/prosody";
+import type { Prosody } from "@/lib/player/prosody";
 
 // Mirrors Edge's ssml.js: strip control characters, straighten typographic quotes, escape XML,
 // wrap in <speak><voice><prosody>

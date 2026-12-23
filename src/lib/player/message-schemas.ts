@@ -1,6 +1,6 @@
-import { Command } from "@/lib/command";
-import { ReadingSource } from "@/lib/player-status";
-import { prosodySchema, rateSchema } from "@/lib/schemas/prosody";
+import { Command } from "./command";
+import { ReadingSource } from "./player-status";
+import { prosodySchema, rateSchema } from "./prosody";
 import { z } from "@/lib/zod";
 
 // What crosses the bus in messages.ts, validated where it arrives. The schemas are kept apart from the

@@ -1,7 +1,7 @@
 // The Node half of a narration host (lib/narration-host.ts), bundled on its own by build-host.ts so an
 // app can load it without this repo's toolchain: it lists the voices and records one card at a time
 import { fetchVoices, type Voice } from "@/lib/edge-tts/voice-list";
-import { recordClip } from "@/lib/record-clip";
+import { recordClip } from "@/lib/narration/record-clip";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // Ours, measured: the gateway turns down about one connection in a few at random, and the next one is

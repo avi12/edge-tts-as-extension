@@ -5,10 +5,10 @@ import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
 import { getErrorMessage } from "@/lib/errors";
-import { PlayerStatus } from "@/lib/player-status";
-import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/schemas/messages";
-import { IDLE_STATE, type SpeakingState } from "@/lib/schemas/player-state";
-import type { Prosody } from "@/lib/schemas/prosody";
+import { PlayerStatus } from "@/lib/player/player-status";
+import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/player/message-schemas";
+import { IDLE_STATE, type SpeakingState } from "@/lib/player/player-state";
+import type { Prosody } from "@/lib/player/prosody";
 
 // The next four are ours, tuned for read-along highlighting, not the platform's: how often the spoken
 // word is recomputed from the audio clock, how much played audio is kept behind the playhead when the

@@ -1,4 +1,4 @@
-import { loadVoices } from "@/lib/voices";
+import { loadVoices } from "./voices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";

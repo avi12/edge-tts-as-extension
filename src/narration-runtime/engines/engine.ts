@@ -1,5 +1,5 @@
-import type { NarrationClip } from "@/lib/schemas/narration-clip";
-import type { SpeakingState } from "@/lib/schemas/player-state";
+import type { NarrationClip } from "@/lib/narration/narration-clip";
+import type { SpeakingState } from "@/lib/player/player-state";
 
 // Speaks one clip at a time and reports every change as the extension player does, so the runtime
 // follows a recorded clip and a live voice the same way

@@ -1,14 +1,14 @@
-import { Command } from "@/lib/command";
+import { Command } from "./command";
 import { DEFAULT_PROSODY, RATE_RANGE } from "@/lib/edge-tts/ssml";
-import { PlayerStatus, ReadingSource } from "@/lib/player-status";
+import { PlayerStatus, ReadingSource } from "./player-status";
 import {
   controlCommandSchema,
   playerSpeakRequestSchema,
   playerVoiceChangeSchema,
   speakRequestSchema
-} from "@/lib/schemas/messages";
-import { narrationDataSchema } from "@/lib/schemas/narration-clip";
-import { IDLE_STATE, speakingStateSchema } from "@/lib/schemas/player-state";
+} from "./message-schemas";
+import { narrationDataSchema } from "@/lib/narration/narration-clip";
+import { IDLE_STATE, speakingStateSchema } from "./player-state";
 import { describe, expect, it } from "vitest";
 
 const VOICE = "en-US-AriaNeural";

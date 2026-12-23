@@ -1,4 +1,4 @@
-import { PlayerStatus, ReadingSource } from "@/lib/player-status";
+import { PlayerStatus, ReadingSource } from "./player-status";
 import { z } from "@/lib/zod";
 
 const spokenWordSchema = z.object({

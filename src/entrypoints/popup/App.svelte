@@ -14,7 +14,7 @@
     updateSettings,
     updateText
   } from "./popup-state.svelte";
-  import { isReadingStatus, ReadingSource } from "@/lib/player-status";
+  import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
   import { onMount } from "svelte";
 
   // A page's narration drives the same player, so the read-along pane is only for the popup's own

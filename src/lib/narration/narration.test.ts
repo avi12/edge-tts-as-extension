@@ -1,4 +1,4 @@
-import { getDeclaredLanguage, parseNarrationScript, timeNarration } from "@/lib/narration";
+import { getDeclaredLanguage, parseNarrationScript, timeNarration } from "./narration";
 import { describe, expect, it } from "vitest";
 
 describe("parseNarrationScript", () => {

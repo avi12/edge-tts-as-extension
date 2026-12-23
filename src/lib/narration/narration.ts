@@ -5,7 +5,7 @@ import { detectLanguage } from "@/lib/edge-tts/language";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
 import { createWordLocator } from "@/lib/edge-tts/words";
-import type { CueTiming, WordTiming } from "@/lib/schemas/narration-clip";
+import type { CueTiming, WordTiming } from "./narration-clip";
 
 export enum NarrationAttribute {
   SCRIPT = "data-narrate",

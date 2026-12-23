@@ -1,12 +1,12 @@
 import { createPlayer } from "./player";
-import { Command } from "@/lib/command";
-import { SpeechMessage, speechMessenger } from "@/lib/messages";
+import { Command } from "@/lib/player/command";
+import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import {
   type ControlCommand,
   controlCommandSchema,
   playerSpeakRequestSchema,
   playerVoiceChangeSchema
-} from "@/lib/schemas/messages";
+} from "@/lib/player/message-schemas";
 
 function ignoreClosedPopup() {}
 

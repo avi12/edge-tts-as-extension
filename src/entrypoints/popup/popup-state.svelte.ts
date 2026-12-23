@@ -1,8 +1,8 @@
-import { Command } from "@/lib/command";
+import { Command } from "@/lib/player/command";
 import type { Voice } from "@/lib/edge-tts/voice-list";
 import { getErrorMessage } from "@/lib/errors";
-import { type ControlCommand, SpeechMessage, speechMessenger } from "@/lib/messages";
-import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/schemas/player-state";
+import { type ControlCommand, SpeechMessage, speechMessenger } from "@/lib/player/messages";
+import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/player/player-state";
 import {
   DEFAULT_SETTINGS,
   readDraft,
@@ -11,7 +11,7 @@ import {
   saveSettings,
   type Settings
 } from "@/lib/settings";
-import { loadVoices } from "@/lib/voices";
+import { loadVoices } from "@/lib/voices/voices";
 
 interface PopupState {
   text: string;

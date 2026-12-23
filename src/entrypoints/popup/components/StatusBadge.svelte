@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { PlayerStatus } from "@/lib/player-status";
+  import { PlayerStatus } from "@/lib/player/player-status";
 
   // Ours: the player's own statuses said in the popup's words, one label each so a new status cannot slip
   // through unlabelled

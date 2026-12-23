@@ -4,8 +4,8 @@ import type {
   PlayerSpeakRequest,
   PlayerVoiceChange,
   SpeakRequest
-} from "@/lib/schemas/messages";
-import type { SpeakingState } from "@/lib/schemas/player-state";
+} from "./message-schemas";
+import type { SpeakingState } from "./player-state";
 import { defineExtensionMessaging } from "@webext-core/messaging";
 
 export type { ControlCommand, SpeakRequest };

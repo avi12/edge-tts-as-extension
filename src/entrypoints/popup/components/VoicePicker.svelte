@@ -2,7 +2,7 @@
   import VoiceOptions from "@/lib/components/VoiceOptions.svelte";
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { Settings } from "@/lib/settings";
-  import { getVoiceName } from "@/lib/voice-names";
+  import { getVoiceName } from "@/lib/voices/voice-names";
 
   const { voices, voice, isMatchingLanguage, readingVoice, onchange }: {
     voices: Voice[];

@@ -1,6 +1,6 @@
-import { SpeechMessage, speechMessenger } from "@/lib/messages";
-import { NARRATED_SITES } from "@/lib/narrated-sites";
-import { NarrationMessage, narrationMessenger } from "@/lib/narration-bridge";
+import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
+import { NARRATED_SITES } from "@/lib/narration/narrated-sites";
+import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-bridge";
 
 // Every site a narrated page lives on - the list is in lib/narrated-sites.ts. This script carries a
 // page's requests to the background and the player's state back, and validates neither: the

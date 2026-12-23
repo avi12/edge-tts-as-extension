@@ -1,5 +1,5 @@
 import type { Voice } from "@/lib/edge-tts/voice-list";
-import type { NarrationClip } from "@/lib/schemas/narration-clip";
+import type { NarrationClip } from "./narration-clip";
 
 // What a page's host records for one card: the parts of a NarrationClip that change with the voice
 export type HostRecording = Pick<NarrationClip, "audio" | "duration" | "words">;

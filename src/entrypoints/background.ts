@@ -1,19 +1,19 @@
-import { Command } from "@/lib/command";
+import { Command } from "@/lib/player/command";
 import { EDGE_USER_AGENT, SYNTHESIZE_HOST } from "@/lib/edge-tts/constants";
 import { detectLanguage, pickVoice } from "@/lib/edge-tts/language";
 import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
-import { SpeechMessage, speechMessenger } from "@/lib/messages";
-import { isReadingStatus, ReadingSource } from "@/lib/player-status";
+import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
+import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
 import {
   type ControlCommand,
   controlCommandSchema,
   type SpeakRequest,
   speakRequestSchema,
   voiceNameSchema
-} from "@/lib/schemas/messages";
-import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/schemas/player-state";
+} from "@/lib/player/message-schemas";
+import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/player/player-state";
 import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
-import { loadVoices } from "@/lib/voices";
+import { loadVoices } from "@/lib/voices/voices";
 import { z } from "@/lib/zod";
 import { createGuard } from "@/lib/zod-guard";
 

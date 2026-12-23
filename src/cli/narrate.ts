@@ -19,10 +19,10 @@ import {
   NARRATION_DATA_ID,
   NarrationAttribute,
   parseNarrationScript
-} from "@/lib/narration";
-import { recordClip } from "@/lib/record-clip";
-import { type NarrationData, narrationDataSchema } from "@/lib/schemas/narration-clip";
-import { rateSchema } from "@/lib/schemas/prosody";
+} from "@/lib/narration/narration";
+import { recordClip } from "@/lib/narration/record-clip";
+import { type NarrationData, narrationDataSchema } from "@/lib/narration/narration-clip";
+import { rateSchema } from "@/lib/player/prosody";
 import { z } from "@/lib/zod";
 import { parseHTML } from "linkedom";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

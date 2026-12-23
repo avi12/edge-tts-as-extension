@@ -1,5 +1,5 @@
-import { getDeclaredLanguage, NarrationAttribute, parseNarrationScript } from "@/lib/narration";
-import type { NarrationClip } from "@/lib/schemas/narration-clip";
+import { getDeclaredLanguage, NarrationAttribute, parseNarrationScript } from "@/lib/narration/narration";
+import type { NarrationClip } from "@/lib/narration/narration-clip";
 
 // A page the narrate CLI never saw has no recording - the spoken text, its language and each cue's text
 // position are all a live voice needs

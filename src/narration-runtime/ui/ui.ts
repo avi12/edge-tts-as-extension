@@ -5,7 +5,7 @@ import type { PanelAction } from "./panel-action";
 import panelCss from "./panel.css?raw";
 import themeCss from "./theme.css?raw";
 import TourPanel from "./TourPanel.svelte";
-import type { PlayerStatus } from "@/lib/player-status";
+import type { PlayerStatus } from "@/lib/player/player-status";
 import { mount } from "svelte";
 
 // An open root stays reachable through Element.shadowRoot, so a page's own script can find the panel;

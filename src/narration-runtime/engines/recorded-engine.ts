@@ -1,7 +1,7 @@
 import type { NarrationEngine, ReportState } from "./engine";
-import { PlayerStatus } from "@/lib/player-status";
-import type { NarrationClip } from "@/lib/schemas/narration-clip";
-import type { SpokenWord } from "@/lib/schemas/player-state";
+import { PlayerStatus } from "@/lib/player/player-status";
+import type { NarrationClip } from "@/lib/narration/narration-clip";
+import type { SpokenWord } from "@/lib/player/player-state";
 
 // Setting src runs the media element load algorithm, which rejects the play promise still in flight with
 // this name - an interruption, not a failure to report

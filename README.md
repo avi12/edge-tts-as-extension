@@ -94,8 +94,10 @@ bun run build          # → .output/chrome-mv3, load it via chrome://extensions
 bun run dev            # opens a Chrome with the extension and hot swaps every save
 ```
 
-- **Popup** - paste text, pick a voice and speed, press *Read aloud*. The voice field searches as you type, by
-  name, company, language or gender (`google male`), and tags every voice *Microsoft* or *Google*. *Match the
+- **Popup** - paste text, pick a voice and speed, press *Read aloud*. A switch picks the company, *Microsoft* or
+  *Google*, and next to the voice is its language. Changing either lands on a fitting voice right away - the one
+  you last used there, if any. Both fields search as you type: a language by its English or its own name (`heb`,
+  `עבר`), and a voice by name, company, language or gender (`google male`), wherever it is. *Match the
   text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
   voice for text it already speaks. A swap stays with the same company
 - **Google's voices** - ten of the thirteen read any language, and find it out from the text themselves. Polaris,

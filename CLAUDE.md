@@ -20,6 +20,7 @@ Every file's role is in README.md's Layout table - keep it there, not here.
 | Statuses, commands | `src/lib/player/player-vocabulary.ts` |
 | A field that several schemas share (voice, locale, rate, seconds) | `src/lib/speech-fields.ts` |
 | Which voice speaks a text | `src/lib/voices/language.ts` (choice), `voice-names.ts` (display and search) |
+| How voices are browsed by company and language | `src/lib/voices/voice-browser.ts`, shown by `popup/components/VoicePicker.svelte` and `narration-runtime/ui/TourPanel.svelte` |
 | A stored setting | `src/lib/settings.ts`, its key in `src/lib/storage-key.ts` |
 | Playback of streamed audio | `src/entrypoints/offscreen/`: `player.ts` (state), `stream-speech.ts` (requests), `audio-buffer.ts` (`MediaSource`) |
 | What happens when a card plays | `src/narration-runtime/start-narration.ts` (controller), `narrated-card.ts` (cues), `engines/` (live or recorded sound) |

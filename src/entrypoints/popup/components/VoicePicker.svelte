@@ -1,10 +1,23 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { Settings } from "@/lib/settings";
-  import { getVoiceName } from "@/lib/voices/voice-names";
-  import { getVoiceProvider } from "@/lib/voices/voice-provider";
+  import { ANY_LANGUAGE, findVoice, getLanguage, isFluent } from "@/lib/voices/language";
+  import {
+    chooseLanguage,
+    chooseVoice,
+    findVoices,
+    isOffered,
+    listLanguages,
+    searchLanguages,
+    type VoiceFilter
+  } from "@/lib/voices/voice-browser";
+  import { getRegionName, getVoiceName } from "@/lib/voices/voice-names";
+  import { getVoiceProvider, type VoiceProvider } from "@/lib/voices/voice-provider";
 
-  import VoiceSearch from "./VoiceSearch.svelte";
+  import ProviderSwitch from "./ProviderSwitch.svelte";
+  import SearchField from "./SearchField.svelte";
+
+  const userLocales = navigator.languages;
 
   const {
     voices,
@@ -17,9 +30,142 @@
     readingVoice: Voice | undefined;
     onchange: (patch: Partial<Settings>) => void;
   } = $props();
+
+  // Kept apart from the voice, because a voice for any language does not say which one it was picked for
+  let wantedLanguage = $state<string | null>(null);
+  let recentVoices: string[] = [];
+
+  const isLoading = $derived(voices.length === 0);
+  const pickedVoice = $derived(
+    findVoice({
+      voices,
+      shortName: settings.voice
+    })
+  );
+  const provider = $derived(getVoiceProvider(settings.voice));
+  const languages = $derived(
+    listLanguages({
+      voices,
+      provider,
+      userLocales
+    })
+  );
+  const isWantedLanguageRead = $derived.by(() => {
+    if (!pickedVoice || wantedLanguage === null) {
+      return false;
+    }
+
+    return isFluent({
+      voice: pickedVoice,
+      locale: wantedLanguage
+    });
+  });
+  const pickedLanguage = $derived(pickedVoice ? getLanguage(pickedVoice.Locale) : null);
+  const language = $derived(
+    chooseLanguage({
+      languages,
+      wantedLanguages: [isWantedLanguageRead ? wantedLanguage : null, pickedLanguage],
+      userLocales
+    })
+  );
+  const filter = $derived<VoiceFilter>({
+    provider,
+    language
+  });
+
+  function pickVoice(voice: string) {
+    recentVoices = [...new Set([voice, settings.voice, ...recentVoices])];
+    onchange({ voice });
+  }
+
+  // Lands on a voice right away, so the fields always show the voice that would read
+  function moveTo(nextFilter: VoiceFilter) {
+    const voice = chooseVoice({
+      voices,
+      filter: nextFilter,
+      userLocales,
+      recentVoices: [settings.voice, ...recentVoices],
+      gender: pickedVoice?.Gender
+    });
+    if (voice) {
+      pickVoice(voice);
+    }
+  }
+
+  function switchProvider(nextProvider: VoiceProvider) {
+    wantedLanguage ??= language;
+    moveTo({
+      provider: nextProvider,
+      language: chooseLanguage({
+        languages: listLanguages({
+          voices,
+          provider: nextProvider,
+          userLocales
+        }),
+        wantedLanguages: [wantedLanguage],
+        userLocales
+      })
+    });
+  }
+
+  function pickLanguage(nextLanguage: string) {
+    wantedLanguage = nextLanguage;
+    moveTo({
+      provider,
+      language: nextLanguage
+    });
+  }
+
+  function pickFoundVoice(voice: Voice) {
+    const voiceLanguage = getLanguage(voice.Locale);
+    if (voiceLanguage !== ANY_LANGUAGE) {
+      wantedLanguage = voiceLanguage;
+    }
+
+    pickVoice(voice.ShortName);
+  }
 </script>
 
-<VoiceSearch onpick={voice => onchange({ voice })} voice={settings.voice} {voices} />
+<ProviderSwitch {isLoading} onpick={switchProvider} {provider} />
+
+<div class="fields">
+  <SearchField
+    find={query => searchLanguages({ languages, query })}
+    getId={option => option.language}
+    {isLoading}
+    label="Language"
+    onpick={option => pickLanguage(option.language)}
+    pickedId={language}
+    pickedLabel={languages.find(option => option.language === language)?.name ?? ""}
+  >
+    {#snippet row(option)}
+      <span>{option.name}</span>
+      {#if option.nativeName !== option.name}
+        <bdi class="meta">{option.nativeName}</bdi>
+      {/if}
+      <span class="meta detail">{option.voiceCount} voices</span>
+    {/snippet}
+  </SearchField>
+  <SearchField
+    find={query => findVoices({ voices, filter, userLocales, query })}
+    getId={option => option.ShortName}
+    {isLoading}
+    label="Voice"
+    onpick={pickFoundVoice}
+    pickedId={settings.voice}
+    pickedLabel={pickedVoice ? `${getVoiceName(pickedVoice)} · ${getRegionName(pickedVoice)}` : settings.voice}
+  >
+    {#snippet row(option)}
+      <span>{getVoiceName(option)}</span>
+      {#if isOffered({ voice: option, filter })}
+        <span class="meta detail">{getRegionName(option)} · {option.Gender}</span>
+      {:else}
+        <span class="badge detail">{getVoiceProvider(option.ShortName)}</span>
+        <span class="meta elsewhere">{option.LocaleName} · {option.Gender}</span>
+      {/if}
+    {/snippet}
+  </SearchField>
+</div>
 
 <label class="toggle">
   <input
@@ -37,6 +183,25 @@
 {/if}
 
 <style>
+  .fields {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: var(--s-2);
+    anchor-name: --search-fields;
+  }
+
+  .meta {
+    font-weight: 400;
+  }
+
+  .detail {
+    margin-inline-start: auto;
+  }
+
+  .elsewhere {
+    flex-basis: 100%;
+  }
+
   .toggle {
     display: flex;
     gap: var(--s-2);

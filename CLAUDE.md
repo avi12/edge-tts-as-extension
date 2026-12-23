@@ -40,7 +40,7 @@ Also:
 - Components in `narration-runtime/ui/` carry no `<style>`: Svelte would put it in the document head, which no shadow root reads. Each root adopts the hand-written `ui/*.css` instead
 - `src/lib/edge-tts/node-socket.ts` is for Node and Bun only (it sets handshake headers), never imported by the extension
 - `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either
-- A text goes to Google only when the listener picked a Google voice: `pickVoice` never swaps between providers
+- A text goes to Google only when the listener picked a Google voice, or the page or extension it comes from named one: `pickVoice` never swaps between providers
 - Google's key is never committed. `wxt.config.ts` reads it from Gemini's public page at build time, as `import.meta.env.GOOGLE_API_KEY`
 - `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it
 

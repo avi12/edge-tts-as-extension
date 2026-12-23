@@ -19,7 +19,8 @@ It needs Chrome 123 or later.
 
 Nothing to sign up for and no key to paste: the extension talks to the same endpoint Edge's own Read Aloud
 talks to, with the client token Edge ships. For a Google voice it talks to the server Gemini's page talks to, with
-the key that page ships. A text goes to Google only when a Google voice is picked.
+the key that page ships. A text goes to Google only when a Google voice is picked, or when the page or extension the
+text comes from asks for one by name.
 
 ## Narrated artifacts
 
@@ -63,8 +64,8 @@ recorded one: a small bridge content script (on the sites listed in `src/lib/nar
 artifact frames and `localhost` among them) hands each card to the extension's player, and cues and subtitles
 follow the live words. The picked voice reads every card that asked for nothing, whatever language that voice
 speaks - so a French voice reads an English page in French. Only a card that asked for something of its own
-overrides it: a card written in another writing system, or sitting under a `lang` attribute, is read by a voice
-that speaks that language, and `data-narrate-voice` is read by exactly the voice it names. Without the
+overrides it: a card written in another writing system, or sitting under a `lang` attribute that
+differs from the page's own, is read by a voice that speaks that language, and `data-narrate-voice` is read by exactly the voice it names. Without the
 extension, or if live speech fails, the recorded audio plays.
 
 A page never run through the CLI - say, an artifact a Claude chat just wrote with `data-narrate` scripts and
@@ -93,17 +94,18 @@ are. Keep the authored page as `page.src.html` and narrate into `page.html`: the
 ```sh
 bun install
 bun run build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked. Needs the network
-bun run dev            # opens a Chrome with the extension and hot swaps every save
+bun run dev            # opens a Chrome with the extension and hot swaps every save. Needs Rust, for the dev server
 ```
 
 - **Popup** - paste text, pick a voice and speed, press *Read aloud*. A switch picks the company, *Microsoft* or
   *Google*, and next to the voice is its language. Changing either lands on a fitting voice right away - the one
-  you last used there, if any. Both fields search as you type: a language by its English or its own name (`heb`,
+  you last picked there since the popup opened, if any. Both fields search as you type: a language by its English or its own name (`heb`,
   `עבר`), and a voice by name, company, language or gender (`google male`), wherever it is. *Match the
   text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
   voice for text it already speaks. A swap stays with the same company
 - **Google's voices** - ten of the thirteen read any language, and find it out from the text themselves. Polaris,
-  Flare and Glow read English. Polaris and Capella have a British accent, the others an American one. They are the extension's alone: `narrate` and `build:host` record Microsoft's
+  Flare and Glow read English. Polaris and Capella have a British accent, the others an American one. They are the
+  extension's alone: `narrate` and `build:host` record Microsoft's
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
   also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`
 
@@ -146,7 +148,7 @@ risk. If it stops working, re-run `research/probe.mjs` and compare against the c
 
 The same goes for Google's voices, which come from a private Google server. Its key is not in this repository:
 `bun run build` reads the current one from Gemini's public page, so if it ever changes, the extension needs a new
-build. `research/gemini.md` and `bun research/gemini-probe.mjs` are the ones to check there.
+build. `research/gemini.md` and `bun research/gemini-probe.mjs <folder>` are the ones to check there.
 
 ## Credits and license
 

@@ -1,48 +1,54 @@
-import type { Voice } from "./voice-list";
+import { LOCALE_SEPARATOR } from "@/lib/edge-tts/constants";
+import type { Voice } from "@/lib/edge-tts/voice-list";
 
-// Unicode script properties (UTS #18) that name their language outright, each paired with that
-// language's ISO 639-1 code - the same code a voice's Locale starts with. Latin is shared by too
-// many languages to guess from
+// ISO 639-1 codes, the same ones a voice's Locale starts with
+enum ScriptLanguage {
+  JAPANESE = "ja",
+  HEBREW = "he",
+  ARABIC = "ar",
+  RUSSIAN = "ru",
+  GREEK = "el",
+  KOREAN = "ko",
+  CHINESE = "zh",
+  THAI = "th",
+  HINDI = "hi",
+  ARMENIAN = "hy",
+  GEORGIAN = "ka"
+}
+
+// Unicode script properties (UTS #18) that name their language outright. Latin is shared by too many
+// languages to guess from
 // https://unicode.org/reports/tr18/#Script_Property
 const SCRIPT_LANGUAGES = [
-  [/[\p{Script=Hiragana}\p{Script=Katakana}]/gu, "ja"],
-  [/\p{Script=Hebrew}/gu, "he"],
-  [/\p{Script=Arabic}/gu, "ar"],
-  [/\p{Script=Cyrillic}/gu, "ru"],
-  [/\p{Script=Greek}/gu, "el"],
-  [/\p{Script=Hangul}/gu, "ko"],
-  [/\p{Script=Han}/gu, "zh"],
-  [/\p{Script=Thai}/gu, "th"],
-  [/\p{Script=Devanagari}/gu, "hi"],
-  [/\p{Script=Armenian}/gu, "hy"],
-  [/\p{Script=Georgian}/gu, "ka"]
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/gu, ScriptLanguage.JAPANESE],
+  [/\p{Script=Hebrew}/gu, ScriptLanguage.HEBREW],
+  [/\p{Script=Arabic}/gu, ScriptLanguage.ARABIC],
+  [/\p{Script=Cyrillic}/gu, ScriptLanguage.RUSSIAN],
+  [/\p{Script=Greek}/gu, ScriptLanguage.GREEK],
+  [/\p{Script=Hangul}/gu, ScriptLanguage.KOREAN],
+  [/\p{Script=Han}/gu, ScriptLanguage.CHINESE],
+  [/\p{Script=Thai}/gu, ScriptLanguage.THAI],
+  [/\p{Script=Devanagari}/gu, ScriptLanguage.HINDI],
+  [/\p{Script=Armenian}/gu, ScriptLanguage.ARMENIAN],
+  [/\p{Script=Georgian}/gu, ScriptLanguage.GEORGIAN]
 ] as const;
 
-type ScriptLanguage = (typeof SCRIPT_LANGUAGES)[number][1];
-
 const LATIN_LETTER = /\p{Script=Latin}/gu;
-// BCP 47 writes a locale as hyphen-separated subtags, a 2 to 3 letter language first and each later one
-// 2 to 8 characters (section 2.1) - matched loosely, only to tell a tag from free text
+// BCP 47 puts a 2 to 3 letter language first and gives each later subtag 2 to 8 characters (section 2.1) -
+// matched loosely, only to tell a tag from free text
 // https://www.rfc-editor.org/rfc/rfc5646
-const LOCALE_SEPARATOR = "-";
 const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z\d]{2,8})*$/i;
-
-function countMatches({ text, pattern }: { text: string; pattern: RegExp }) {
-  return text.match(pattern)?.length ?? 0;
-}
 
 // The language whose script most of the letters are written in, or null when Latin (or nothing) wins
 export function detectLanguage(text: string) {
+  function countLetters(pattern: RegExp) {
+    return text.match(pattern)?.length ?? 0;
+  }
+
   let detectedLanguage: ScriptLanguage | null = null;
-  let mostLetters = countMatches({
-    text,
-    pattern: LATIN_LETTER
-  });
+  let mostLetters = countLetters(LATIN_LETTER);
   for (const [pattern, language] of SCRIPT_LANGUAGES) {
-    const letters = countMatches({
-      text,
-      pattern
-    });
+    const letters = countLetters(pattern);
     const isMoreLikely = letters > mostLetters;
     if (isMoreLikely) {
       detectedLanguage = language;
@@ -53,7 +59,7 @@ export function detectLanguage(text: string) {
   return detectedLanguage;
 }
 
-function getLanguage(locale: string) {
+export function getLanguage(locale: string) {
   return locale.split(LOCALE_SEPARATOR)[0]?.toLowerCase() ?? "";
 }
 
@@ -65,6 +71,10 @@ function getLikelyLocale(locale: string) {
 
   const { language, region } = new Intl.Locale(locale).maximize();
   return region ? `${language}${LOCALE_SEPARATOR}${region}` : language;
+}
+
+export function findVoice({ voices, shortName }: { voices: Voice[]; shortName: string | null }) {
+  return voices.find(voice => voice.ShortName === shortName);
 }
 
 // Keeps the preferred voice when it already speaks the language, otherwise the closest voice that does:
@@ -80,7 +90,10 @@ export function pickVoice({
 }) {
   const language = getLanguage(locale);
   const likelyLocale = getLikelyLocale(locale).toLowerCase();
-  const preferred = voices.find(voice => voice.ShortName === preferredVoice);
+  const preferred = findVoice({
+    voices,
+    shortName: preferredVoice
+  });
   const isPreferredFluent = preferred !== undefined && getLanguage(preferred.Locale) === language;
   if (isPreferredFluent) {
     return preferredVoice;

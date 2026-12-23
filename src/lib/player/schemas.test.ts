@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_PROSODY, RATE_RANGE } from "@/lib/edge-tts/ssml";
+import { DEFAULT_RATE, RateRange } from "@/lib/edge-tts/ssml";
 import { narrationDataSchema } from "@/lib/narration/narration-clip";
 
-import { Command } from "./command";
 import {
   controlCommandSchema,
   playerSpeakRequestSchema,
   playerVoiceChangeSchema,
   speakRequestSchema
 } from "./message-schemas";
-import { IDLE_STATE, speakingStateSchema } from "./player-state";
-import { PlayerStatus, ReadingSource } from "./player-status";
+import { speakingStateSchema } from "./player-state";
+import { Command, IDLE_STATE, PlayerStatus, ReadingSource } from "./player-vocabulary";
 
 const VOICE = "en-US-AriaNeural";
 
@@ -19,7 +18,7 @@ describe("what the player is sent", () => {
   const request = {
     text: "Hi",
     voice: VOICE,
-    prosody: DEFAULT_PROSODY,
+    rate: DEFAULT_RATE,
     source: ReadingSource.POPUP
   };
 
@@ -31,10 +30,7 @@ describe("what the player is sent", () => {
   it("refuses a rate past the documented range and an unknown source", () => {
     const isFastAccepted = playerVoiceChangeSchema.safeParse({
       voice: VOICE,
-      prosody: {
-        ...DEFAULT_PROSODY,
-        rate: RATE_RANGE.MAX + 1
-      }
+      rate: RateRange.MAX + 1
     }).success;
     const isUnknownSourceAccepted = playerSpeakRequestSchema.safeParse({
       ...request,
@@ -54,9 +50,17 @@ describe("what a caller asks for", () => {
     const request = speakRequestSchema.parse({
       text: "Hi",
       voice: "",
-      rate: RATE_RANGE.MAX + 1
+      rate: RateRange.MAX + 1
     });
     expect(request).toEqual({ text: "Hi" });
+  });
+
+  it("takes whatever a page's lang attribute says as the locale", () => {
+    const request = {
+      text: "Hi",
+      locale: ""
+    };
+    expect(speakRequestSchema.parse(request)).toEqual(request);
   });
 });
 
@@ -108,15 +112,19 @@ describe("what the narrate CLI embeds", () => {
     expect(narrationDataSchema.parse({ clips: [clip] })).toEqual({ clips: [clip] });
   });
 
-  it("refuses timings JSON cannot carry", () => {
-    const isUntimedAccepted = narrationDataSchema.safeParse({
+  it.each([
+    ["timings JSON cannot carry", { duration: Number.NaN }],
+    ["a word that starts between two characters", { words: [[0.1, 0.5, 2]] }],
+    ["a clip that names no voice", { voice: "" }]
+  ])("refuses %s", (_reason, patch) => {
+    const isAccepted = narrationDataSchema.safeParse({
       clips: [
         {
           ...clip,
-          duration: Number.NaN
+          ...patch
         }
       ]
     }).success;
-    expect(isUntimedAccepted).toBe(false);
+    expect(isAccepted).toBe(false);
   });
 });

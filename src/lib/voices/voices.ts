@@ -1,9 +1,10 @@
 import { storage } from "wxt/utils/storage";
 
 import { fetchVoices, voicesSchema } from "@/lib/edge-tts/voice-list";
+import { StorageKey } from "@/lib/storage-key";
 import { z } from "@/lib/zod";
 
-// Our cache window, not the service's: the list is 322 voices that change between Edge releases, so a
+// Our cache window, not the service's: the list is over 300 voices that change between Edge releases, so a
 // day saves the round trip without going stale in any way a user would notice
 const VOICE_CACHE_MS = 24 * 60 * 60 * 1000;
 
@@ -13,10 +14,12 @@ const voiceCacheSchema = z.object({
   fetchedAt: z.int().nonnegative()
 });
 
+type VoiceCache = z.infer<typeof voiceCacheSchema>;
+
 // Local, not sync: nothing here was chosen by the user, it is only a cache that saves a network round
 // trip, and the whole list is far past sync's 102,400 byte quota
 // https://developer.chrome.com/docs/extensions/reference/api/storage#property-sync-sync-QUOTA_BYTES
-const voiceCache = storage.defineItem<z.infer<typeof voiceCacheSchema> | null>("local:voices", { fallback: null });
+const voiceCache = storage.defineItem<VoiceCache | null>(StorageKey.VOICES, { fallback: null });
 
 export async function loadVoices() {
   const parsed = voiceCacheSchema.safeParse(await voiceCache.getValue());

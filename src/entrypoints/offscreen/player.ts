@@ -1,14 +1,13 @@
-import { chunkText, type TextChunk } from "@/lib/edge-tts/chunk";
+import { chunkText } from "@/lib/edge-tts/chunk";
 import { synthesize } from "@/lib/edge-tts/client";
 import { DEFAULT_OUTPUT_FORMAT, OUTPUT_MIME_TYPES } from "@/lib/edge-tts/constants";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
-import { createWordLocator } from "@/lib/edge-tts/words";
 import { getErrorMessage } from "@/lib/errors";
+import { createWordLocator } from "@/lib/narration/words";
 import type { PlayerSpeakRequest, PlayerVoiceChange } from "@/lib/player/message-schemas";
-import { IDLE_STATE, type SpeakingState } from "@/lib/player/player-state";
-import { PlayerStatus } from "@/lib/player/player-status";
-import type { Prosody } from "@/lib/player/prosody";
+import type { SpeakingState } from "@/lib/player/player-state";
+import { IDLE_STATE, PlayerStatus } from "@/lib/player/player-vocabulary";
 
 // The next four are ours, tuned for read-along highlighting, not the platform's: how often the spoken
 // word is recomputed from the audio clock, how much played audio is kept behind the playhead when the
@@ -210,14 +209,14 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     chunk,
     spokenText,
     voice,
-    prosody,
+    rate,
     signal,
     appender
   }: {
-    chunk: TextChunk;
+    chunk: ReturnType<typeof chunkText>[number];
     spokenText: string;
     voice: string;
-    prosody: Prosody;
+    rate: number;
     signal: AbortSignal;
     appender: ReturnType<typeof createAppender>;
   }) {
@@ -263,7 +262,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     await synthesize({
       text: chunk.text,
       voice,
-      prosody,
+      rate,
       signal,
       // A failed append surfaces through drained()
       onAudio: bytes => appender.append(bytes).then(onAppended, ignoreError),
@@ -285,7 +284,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
   async function streamText({
     text,
     voice,
-    prosody,
+    rate,
     signal
   }: PlayerVoiceChange & {
     text: string;
@@ -310,7 +309,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
         chunk,
         spokenText,
         voice,
-        prosody,
+        rate,
         signal,
         appender
       });
@@ -327,7 +326,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
 
   // Streams from spokenOffset to the end of the reading. The text, the source and the word positions
   // the listener sees are the whole reading's either way, so starting over and carrying on look alike
-  async function streamRest({ voice, prosody }: PlayerVoiceChange) {
+  async function streamRest({ voice, rate }: PlayerVoiceChange) {
     release();
     const controller = new AbortController();
     session = controller;
@@ -342,7 +341,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
       await streamText({
         text: fullText.slice(spokenOffset),
         voice,
-        prosody,
+        rate,
         signal: controller.signal
       });
     } catch (error) {
@@ -359,7 +358,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     }
   }
 
-  async function speak({ text, voice, prosody, source }: PlayerSpeakRequest) {
+  async function speak({ text, voice, rate, source }: PlayerSpeakRequest) {
     fullText = text;
     spokenOffset = 0;
     pausedVoiceChange = null;
@@ -372,7 +371,7 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
     });
     await streamRest({
       voice,
-      prosody
+      rate
     });
   }
 

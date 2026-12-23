@@ -9,15 +9,10 @@ import { parseArgs } from "node:util";
 
 import { parseHTML } from "linkedom";
 
-import {
-  DEFAULT_PROSODY,
-  DEFAULT_VOICE,
-  detectLanguage,
-  fetchVoices,
-  pickVoice,
-  RATE_RANGE,
-  type Voice
-} from "@/lib/edge-tts";
+import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
+import { RateRange } from "@/lib/edge-tts/ssml";
+import { DEFAULT_RATE } from "@/lib/edge-tts/ssml";
+import { fetchVoices, type Voice } from "@/lib/edge-tts/voice-list";
 import { getErrorMessage } from "@/lib/errors";
 import {
   getDeclaredLanguage,
@@ -27,7 +22,8 @@ import {
 } from "@/lib/narration/narration";
 import { type NarrationData, narrationDataSchema } from "@/lib/narration/narration-clip";
 import { recordClip } from "@/lib/narration/record-clip";
-import { rateSchema } from "@/lib/player/prosody";
+import { rateSchema } from "@/lib/speech-fields";
+import { detectLanguage, pickVoice } from "@/lib/voices/language";
 import { z } from "@/lib/zod";
 
 import { bundleRuntime } from "./runtime-bundle";
@@ -185,7 +181,7 @@ async function main() {
       },
       rate: {
         type: "string",
-        default: String(DEFAULT_PROSODY.rate)
+        default: String(DEFAULT_RATE)
       },
       export: {
         type: "string"
@@ -199,9 +195,7 @@ async function main() {
 
   const parsedRate = rateFlagSchema.safeParse(values.rate);
   if (!parsedRate.success) {
-    throw new Error(
-      `--rate takes a speed multiplier from ${RATE_RANGE.MIN} to ${RATE_RANGE.MAX}, got "${values.rate}"`
-    );
+    throw new Error(`--rate takes a speed multiplier from ${RateRange.MIN} to ${RateRange.MAX}, got "${values.rate}"`);
   }
 
   const voices = await fetchVoices();

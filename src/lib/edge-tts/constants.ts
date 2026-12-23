@@ -21,9 +21,13 @@ export const SYNTHESIZE_URL = `wss://${SYNTHESIZE_HOST}/tts/cognitiveservices/we
 const EDGE_VERSION = "155.0.4283.45";
 export const SEC_MS_GEC_VERSION = `1-${EDGE_VERSION}`;
 
-// The gateway turns down any handshake whose User-Agent does not say Edge. Origin is not checked - the
-// probe table in research/README.md has every combination. The string itself is what Edge on Windows
-// sends, zeroed minor versions and all
+// The one header the gateway checks, spelled as HTTP defines it: it turns down a User-Agent that is not
+// Edge's own, whole. Origin is not checked - the probe table in research/README.md has every combination
+// that passes and fails
+// https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/User-Agent
+export const USER_AGENT_HEADER = "User-Agent";
+
+// What Edge on Windows sends, zeroed minor versions and all
 const EDGE_MAJOR_VERSION = EDGE_VERSION.split(".")[0];
 export const EDGE_USER_AGENT =
   `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ` +
@@ -54,6 +58,11 @@ export const MP3_BITS_PER_SECOND = 48_000;
 // Word boundary offsets arrive in 100 ns ticks (research/README.md), the same unit as the Windows file
 // time Sec-MS-GEC hashes
 export const TICKS_PER_SECOND = 10_000_000;
+
+// BCP 47 writes a locale as hyphen-separated subtags, and a voice's ShortName goes on the same way:
+// language-region-NameNeural
+// https://www.rfc-editor.org/rfc/rfc5646
+export const LOCALE_SEPARATOR = "-";
 
 // Our default voice - the settings fallback and the narrate CLI's - not the service's: Edge's own
 // ssml.js falls back to ZiraRUS

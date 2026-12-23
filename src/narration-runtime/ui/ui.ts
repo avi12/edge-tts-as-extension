@@ -1,6 +1,6 @@
 import { mount } from "svelte";
 
-import type { PlayerStatus } from "@/lib/player/player-status";
+import type { PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import CardOverlay from "./CardOverlay.svelte";
 import type { PanelAction } from "./panel-action";

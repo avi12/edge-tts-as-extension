@@ -7,7 +7,7 @@ const MAX_CHUNK_LENGTH = 3000;
 const SENTENCE_ENDS = [". ", "! ", "? ", "\n"];
 const MIN_SENTENCE_CUT_RATIO = 0.5;
 
-export interface TextChunk {
+interface TextChunk {
   text: string;
   start: number;
 }
@@ -27,11 +27,7 @@ function findChunkEnd({ text, iStart, maxLength }: { text: string; iStart: numbe
   }
 
   const iSpace = candidate.lastIndexOf(" ");
-  if (iSpace > 0) {
-    return iStart + iSpace;
-  }
-
-  return iLimit;
+  return iSpace > 0 ? iStart + iSpace : iLimit;
 }
 
 export function chunkText({ text, maxLength = MAX_CHUNK_LENGTH }: { text: string; maxLength?: number }) {

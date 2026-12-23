@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { SpokenWord } from "@/lib/player/player-state";
+  import type { SpeakingState } from "@/lib/player/player-state";
 
   const {
     text,
     word
   }: {
     text: string;
-    word: SpokenWord | null;
+    word: SpeakingState["word"];
   } = $props();
 
   const iWordEnd = $derived(word ? word.start + word.length : 0);

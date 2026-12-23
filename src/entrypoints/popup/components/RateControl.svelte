@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { RATE_RANGE } from "@/lib/edge-tts/ssml";
+  import { RateRange } from "@/lib/edge-tts/ssml";
 
   // Ours: one decimal reads the slider back at exactly the precision the step moves it in
   const RATE_FRACTION_DIGITS = 1;
@@ -22,8 +22,8 @@
 <label class="field">
   <span class="label speed">Speed <output class="num">{liveRate.toFixed(RATE_FRACTION_DIGITS)}×</output></span>
   <input
-    max={RATE_RANGE.MAX}
-    min={RATE_RANGE.MIN}
+    max={RateRange.MAX}
+    min={RateRange.MIN}
     onchange={() => onchange(liveRate)}
     oninput={e => {
       liveRate = e.currentTarget.valueAsNumber;

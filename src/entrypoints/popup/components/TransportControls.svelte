@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Command } from "@/lib/player/command";
-  import type { ControlCommand } from "@/lib/player/messages";
-  import { isReadingStatus, PlayerStatus } from "@/lib/player/player-status";
+  import type { ControlCommand } from "@/lib/player/message-schemas";
+  import { Command, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
 
   const {
     status,

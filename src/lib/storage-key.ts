@@ -1,0 +1,8 @@
+// The names are ours; the "sync:" and "local:" prefixes are WXT's, where "all storage keys must be
+// prefixed by their storage area"
+// https://wxt.dev/storage.html
+export enum StorageKey {
+  SETTINGS = "sync:settings",
+  DRAFT = "local:draft",
+  VOICES = "local:voices"
+}

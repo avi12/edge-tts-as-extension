@@ -1,4 +1,3 @@
-import { Command } from "@/lib/player/command";
 import {
   type ControlCommand,
   controlCommandSchema,
@@ -6,6 +5,7 @@ import {
   playerVoiceChangeSchema
 } from "@/lib/player/message-schemas";
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
+import { Command } from "@/lib/player/player-vocabulary";
 
 import { createPlayer } from "./player";
 

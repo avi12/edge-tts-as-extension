@@ -1,15 +1,11 @@
+import { localeSchema, rateSchema, voiceNameSchema } from "@/lib/speech-fields";
 import { z } from "@/lib/zod";
 
-import { Command } from "./command";
-import { ReadingSource } from "./player-status";
-import { prosodySchema, rateSchema } from "./prosody";
+import { Command, ReadingSource } from "./player-vocabulary";
 
 // What crosses the bus in messages.ts, validated where it arrives. The schemas are kept apart from the
 // bus so that zod only reaches the extension's own contexts - the bridge content script, which imports
 // the same bus, ships into every artifact frame
-
-// Empty is refused: a reading that named no voice was left loading, with no error to show for it
-export const voiceNameSchema = z.string().min(1);
 
 // Everything beyond the text is optional - the background fills the rest in from the stored settings.
 // Empty text is our own default, so a malformed request reads nothing rather than being refused
@@ -21,7 +17,7 @@ export const speakRequestSchema = z.object({
   rate: rateSchema.optional().catch(undefined),
   isMatchingLanguage: z.boolean().optional(),
   // The language the text is known to be in, e.g. a narrated card's - a voice that does not speak it is swapped
-  locale: z.string().optional()
+  locale: localeSchema.optional()
 });
 
 export type SpeakRequest = z.infer<typeof speakRequestSchema>;
@@ -35,7 +31,7 @@ export type ControlCommand = z.infer<typeof controlCommandSchema>;
 // spoken rather than waiting for the next one
 export const playerVoiceChangeSchema = z.object({
   voice: voiceNameSchema,
-  prosody: prosodySchema
+  rate: rateSchema
 });
 
 export type PlayerVoiceChange = z.infer<typeof playerVoiceChangeSchema>;

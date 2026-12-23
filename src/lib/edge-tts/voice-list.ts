@@ -1,10 +1,7 @@
+import { localeSchema, voiceNameSchema } from "@/lib/speech-fields";
 import { z } from "@/lib/zod";
 
 import { TRUSTED_CLIENT_TOKEN, VOICES_URL } from "./constants";
-
-// The fields are the service's own, documented under "Get a list of voices" - Gender is only ever
-// Female or Male in today's 322 voices, but the vocabulary is the service's to extend
-// https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#get-a-list-of-voices
 
 // The voice list spells its token parameter in lower case, unlike the synthesis socket. Azure's own
 // voices/list takes the key as the Ocp-Apim-Subscription-Key request header; this Read Aloud url takes
@@ -12,20 +9,33 @@ import { TRUSTED_CLIENT_TOKEN, VOICES_URL } from "./constants";
 // https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#authentication
 const TRUSTED_CLIENT_TOKEN_PARAMETER = "trustedclienttoken";
 
-// ShortName, Locale, LocaleName and Gender are all in the documented sample response above. FriendlyName
-// is not: it is this list's own, and Edge's voiceModel.js requires it, building a name out of LocalName
-// and LocaleName only for the Azure-shaped list that lacks it
+// SynthesisVoiceGender, as Microsoft's Speech SDK documents it. Only Female and Male appear in today's
+// over 300 voices, but the vocabulary is the service's to extend, so a gender outside it reads as Unknown
+// rather than costing the whole list
+// https://learn.microsoft.com/javascript/api/microsoft-cognitiveservices-speech-sdk/synthesisvoicegender
+export enum VoiceGender {
+  UNKNOWN = "Unknown",
+  FEMALE = "Female",
+  MALE = "Male",
+  NEUTRAL = "Neutral"
+}
+
+// The fields are the service's own: ShortName, Locale, LocaleName and Gender are all in the sample
+// response documented under "Get a list of voices". FriendlyName is not: it is this list's own, and
+// Edge's voiceModel.js requires it, building a name out of LocalName and LocaleName only for the
+// Azure-shaped list that lacks it
+// https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#get-a-list-of-voices
 const voiceSchema = z.object({
-  ShortName: z.string(),
+  ShortName: voiceNameSchema,
   FriendlyName: z.string(),
-  Locale: z.string(),
+  Locale: localeSchema,
   LocaleName: z.string(),
-  Gender: z.string()
+  Gender: z.enum(VoiceGender).catch(VoiceGender.UNKNOWN)
 });
 
-export const voicesSchema = z.array(voiceSchema);
-
 export type Voice = z.infer<typeof voiceSchema>;
+
+export const voicesSchema = z.array(voiceSchema);
 
 export async function fetchVoices() {
   const parameters = new URLSearchParams({ [TRUSTED_CLIENT_TOKEN_PARAMETER]: TRUSTED_CLIENT_TOKEN });

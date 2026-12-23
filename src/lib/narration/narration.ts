@@ -1,12 +1,12 @@
 // The contract between narrated artifact pages, the narrate CLI and the embedded runtime -
 // documented for page authors in README.md ("Narrated artifacts")
 
-import { detectLanguage } from "@/lib/edge-tts/language";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { sanitizeText } from "@/lib/edge-tts/ssml";
-import { createWordLocator } from "@/lib/edge-tts/words";
+import { detectLanguage } from "@/lib/voices/language";
 
 import type { CueTiming, WordTiming } from "./narration-clip";
+import { createWordLocator, findWordTime } from "./words";
 
 export enum NarrationAttribute {
   SCRIPT = "data-narrate",
@@ -17,6 +17,8 @@ export enum NarrationAttribute {
   CUE = "data-cue",
   CUE_REACHED = "data-cue-reached"
 }
+
+export const LANGUAGE_ATTRIBUTE = "lang";
 
 // A card declares a language only where it says so itself: the writing system of its script, or a lang
 // attribute that is not simply the page's own. A card that declares nothing is read by the voice the
@@ -53,9 +55,7 @@ interface Cue {
 
 function appendSpokenPart({ spoken, part }: { spoken: string; part: string }) {
   const normalized = part.replace(WHITESPACE_RUN, SPACE);
-  const isDoubleSpace = spoken.endsWith(SPACE) && normalized.startsWith(SPACE);
-  const isLeadingSpace = spoken === "" && normalized.startsWith(SPACE);
-  const isRedundantSpace = isDoubleSpace || isLeadingSpace;
+  const isRedundantSpace = normalized.startsWith(SPACE) && (spoken === "" || spoken.endsWith(SPACE));
   return spoken + (isRedundantSpace ? normalized.slice(1) : normalized);
 }
 
@@ -116,8 +116,11 @@ export function timeNarration({
 
   const cueTimes: CueTiming[] = [];
   for (const cue of cues) {
-    const firstWordAfterCue = words.find(([, iWord]) => iWord >= cue.start);
-    cueTimes.push([cue.name, firstWordAfterCue?.[0] ?? roundTime(duration), cue.start]);
+    const time = findWordTime({
+      words,
+      start: cue.start
+    });
+    cueTimes.push([cue.name, time ?? roundTime(duration), cue.start]);
   }
 
   return {

@@ -14,7 +14,7 @@ interface NarrationHost {
   // The pick is the host's to keep, so it outlives the page
   getVoice: () => Promise<string | null>;
   setVoice: (voice: string) => Promise<void>;
-  record: (request: { text: string; voice: string }) => Promise<HostRecording>;
+  record: (request: Pick<NarrationClip, "text" | "voice">) => Promise<HostRecording>;
 }
 
 declare global {

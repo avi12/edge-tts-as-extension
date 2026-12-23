@@ -1,18 +1,16 @@
 import { EDGE_USER_AGENT, SYNTHESIZE_HOST } from "@/lib/edge-tts/constants";
-import { detectLanguage, pickVoice } from "@/lib/edge-tts/language";
-import { DEFAULT_PROSODY } from "@/lib/edge-tts/ssml";
-import { Command } from "@/lib/player/command";
 import {
   type ControlCommand,
   controlCommandSchema,
   type SpeakRequest,
-  speakRequestSchema,
-  voiceNameSchema
+  speakRequestSchema
 } from "@/lib/player/message-schemas";
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
-import { IDLE_STATE, type SpeakingState, speakingStateSchema } from "@/lib/player/player-state";
-import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
+import { type SpeakingState, speakingStateSchema } from "@/lib/player/player-state";
+import { Command, IDLE_STATE, isReadingStatus, ReadingSource } from "@/lib/player/player-vocabulary";
 import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
+import { voiceNameSchema } from "@/lib/speech-fields";
+import { detectLanguage, pickVoice } from "@/lib/voices/language";
 import { loadVoices } from "@/lib/voices/voices";
 import { z } from "@/lib/zod";
 import { createGuard } from "@/lib/zod-guard";
@@ -178,10 +176,7 @@ async function speak({ request, source }: { request: SpeakRequest; source: Readi
   return speechMessenger.sendMessage(SpeechMessage.PLAYER_SPEAK, {
     text,
     voice,
-    prosody: {
-      ...DEFAULT_PROSODY,
-      rate: request.rate ?? savedSettings.rate
-    },
+    rate: request.rate ?? savedSettings.rate,
     source
   });
 }
@@ -207,10 +202,7 @@ async function applySettingsToReading() {
       isMatchingLanguage: settings.isMatchingLanguage,
       locale: readingLocale
     }),
-    prosody: {
-      ...DEFAULT_PROSODY,
-      rate: settings.rate
-    }
+    rate: settings.rate
   });
 }
 

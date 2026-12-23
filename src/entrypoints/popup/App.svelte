@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import { isReadingStatus, ReadingSource } from "@/lib/player/player-status";
+  import { isReadingStatus, ReadingSource } from "@/lib/player/player-vocabulary";
 
   import ErrorMessage from "./components/ErrorMessage.svelte";
   import RateControl from "./components/RateControl.svelte";

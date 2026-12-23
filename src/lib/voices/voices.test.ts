@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";
 
+import { VoiceGender } from "@/lib/edge-tts/voice-list";
+
 import { loadVoices } from "./voices";
 
 const CACHE_KEY = "local:voices";
@@ -10,7 +12,7 @@ const ARIA = {
   FriendlyName: "Microsoft Aria Online (Natural) - English (United States)",
   Locale: "en-US",
   LocaleName: "English (United States)",
-  Gender: "Female"
+  Gender: VoiceGender.FEMALE
 };
 
 describe("loadVoices", () => {
@@ -42,5 +44,22 @@ describe("loadVoices", () => {
     });
     expect(await loadVoices()).toEqual([ARIA]);
     expect(fetchList).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the list when a voice has a gender nobody documented", async () => {
+    fetchList.mockResolvedValueOnce(
+      Response.json([
+        {
+          ...ARIA,
+          Gender: "Robot"
+        }
+      ])
+    );
+    expect(await loadVoices()).toEqual([
+      {
+        ...ARIA,
+        Gender: VoiceGender.UNKNOWN
+      }
+    ]);
   });
 });

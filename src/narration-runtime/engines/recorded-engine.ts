@@ -1,6 +1,6 @@
 import type { NarrationClip } from "@/lib/narration/narration-clip";
-import type { SpokenWord } from "@/lib/player/player-state";
-import { PlayerStatus } from "@/lib/player/player-status";
+import type { SpeakingState } from "@/lib/player/player-state";
+import { PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import type { NarrationEngine, ReportState } from "./engine";
 
@@ -10,7 +10,7 @@ import type { NarrationEngine, ReportState } from "./engine";
 const ABORT_ERROR = "AbortError";
 
 function getSpokenWord({ clip, seconds }: { clip: NarrationClip; seconds: number }) {
-  let spokenWord: SpokenWord | null = null;
+  let spokenWord: SpeakingState["word"] = null;
   for (const [time, start, length] of clip.words) {
     const isAhead = time > seconds;
     if (isAhead) {

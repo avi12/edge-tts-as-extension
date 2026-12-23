@@ -3,7 +3,7 @@ import { NARRATION_CUE_EVENT, NarrationAttribute } from "@/lib/narration/narrati
 import type { CueTiming, NarrationClip, NarrationData } from "@/lib/narration/narration-clip";
 import { findNarrationHost, type HostRecording } from "@/lib/narration/narration-host";
 import type { SpeakingState } from "@/lib/player/player-state";
-import { PlayerStatus } from "@/lib/player/player-status";
+import { PlayerStatus } from "@/lib/player/player-vocabulary";
 import type { NarrationEngine } from "@/narration-runtime/engines/engine";
 import { createLiveEngine } from "@/narration-runtime/engines/live-engine";
 import { createRecordedEngine } from "@/narration-runtime/engines/recorded-engine";

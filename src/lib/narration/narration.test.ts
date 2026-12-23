@@ -37,7 +37,6 @@ describe("timeNarration", () => {
     const { text, cues } = parseNarrationScript("Look left. [[box]] The box, then [[wire]] the wire");
     const boundaries = ["Look", "left", "The", "box", "then", "the", "wire"].map((word, i) => ({
       time: i * 0.5,
-      duration: 0.4,
       text: word
     }));
     expect(
@@ -73,7 +72,6 @@ describe("timeNarration", () => {
         boundaries: [
           {
             time: 0,
-            duration: 0.3,
             text: "Done"
           }
         ],
@@ -86,7 +84,6 @@ describe("timeNarration", () => {
     const { text, cues } = parseNarrationScript("It’s [[quote]]the “fast” path");
     const boundaries = ["It's", "the", "fast", "path"].map((word, i) => ({
       time: i * 0.5,
-      duration: 0.4,
       text: word
     }));
     expect(

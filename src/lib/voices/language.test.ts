@@ -1,23 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { detectLanguage, pickVoice } from "./language";
+import { VoiceGender } from "@/lib/edge-tts/voice-list";
+
+import { detectLanguage, findVoice, getLanguage, pickVoice } from "./language";
 
 const VOICES = [
-  ["en-US-AriaNeural", "en-US", "Female"],
-  ["en-GB-RyanNeural", "en-GB", "Male"],
-  ["he-IL-AvriNeural", "he-IL", "Male"],
-  ["he-IL-HilaNeural", "he-IL", "Female"],
-  ["ar-EG-ShakirNeural", "ar-EG", "Male"],
-  ["ar-SA-ZariyahNeural", "ar-SA", "Female"],
-  ["fr-BE-CharlineNeural", "fr-BE", "Female"],
-  ["fr-FR-DeniseNeural", "fr-FR", "Female"]
-].map(([ShortName = "", Locale = "", Gender = ""]) => ({
-  ShortName,
-  Locale,
-  Gender,
-  FriendlyName: ShortName,
-  LocaleName: Locale
-}));
+  ["en-US-AriaNeural", VoiceGender.FEMALE],
+  ["en-GB-RyanNeural", VoiceGender.MALE],
+  ["he-IL-AvriNeural", VoiceGender.MALE],
+  ["he-IL-HilaNeural", VoiceGender.FEMALE],
+  ["ar-EG-ShakirNeural", VoiceGender.MALE],
+  ["ar-SA-ZariyahNeural", VoiceGender.FEMALE],
+  ["fr-BE-CharlineNeural", VoiceGender.FEMALE],
+  ["fr-FR-DeniseNeural", VoiceGender.FEMALE]
+] as const;
+const voices = VOICES.map(([ShortName, Gender]) => {
+  const Locale = ShortName.slice(0, "en-US".length);
+  return {
+    ShortName,
+    Locale,
+    Gender,
+    FriendlyName: ShortName,
+    LocaleName: Locale
+  };
+});
 
 describe("detectLanguage", () => {
   it("names the language of a non-Latin script", () => {
@@ -36,11 +42,44 @@ describe("detectLanguage", () => {
   });
 });
 
+describe("getLanguage", () => {
+  it("reads the language off a locale, whatever its case and region", () => {
+    expect(getLanguage("HE-il")).toBe("he");
+    expect(getLanguage("fil")).toBe("fil");
+    expect(getLanguage("")).toBe("");
+  });
+});
+
+describe("findVoice", () => {
+  it("finds a voice by its short name", () => {
+    const voice = findVoice({
+      voices,
+      shortName: "he-IL-HilaNeural"
+    });
+    expect(voice?.Locale).toBe("he-IL");
+  });
+
+  it("finds nothing for an unknown name, or for none", () => {
+    expect(
+      findVoice({
+        voices,
+        shortName: "he-IL-NobodyNeural"
+      })
+    ).toBeUndefined();
+    expect(
+      findVoice({
+        voices,
+        shortName: null
+      })
+    ).toBeUndefined();
+  });
+});
+
 describe("pickVoice", () => {
   it("keeps the preferred voice when it speaks the language", () => {
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "en",
         preferredVoice: "en-US-AriaNeural"
       })
@@ -50,14 +89,14 @@ describe("pickVoice", () => {
   it("switches to a voice of the same gender in the other language", () => {
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "he",
         preferredVoice: "en-US-AriaNeural"
       })
     ).toBe("he-IL-HilaNeural");
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "he",
         preferredVoice: "en-GB-RyanNeural"
       })
@@ -67,7 +106,7 @@ describe("pickVoice", () => {
   it("honours an exact locale over gender", () => {
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "ar-EG",
         preferredVoice: "en-US-AriaNeural"
       })
@@ -77,14 +116,14 @@ describe("pickVoice", () => {
   it("reads a bare language as its main region", () => {
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "fr",
         preferredVoice: "en-US-AriaNeural"
       })
     ).toBe("fr-FR-DeniseNeural");
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "not a locale",
         preferredVoice: "en-US-AriaNeural"
       })
@@ -94,7 +133,7 @@ describe("pickVoice", () => {
   it("falls back to the preferred voice when no voice speaks the language", () => {
     expect(
       pickVoice({
-        voices: VOICES,
+        voices,
         locale: "fi",
         preferredVoice: "en-US-AriaNeural"
       })

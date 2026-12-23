@@ -1,4 +1,4 @@
-import type { Prosody } from "@/lib/player/prosody";
+import type { PlayerSpeakRequest } from "@/lib/player/message-schemas";
 
 import { type OutputFormat, SEC_MS_GEC_VERSION, SYNTHESIZE_URL, TRUSTED_CLIENT_TOKEN } from "./constants";
 import { secMsGec } from "./gec";
@@ -47,12 +47,9 @@ const ABORT_EVENT = "abort";
 const CONNECT_ATTEMPTS = 4;
 const CONNECT_RETRY_DELAY_MS = 250;
 
-interface SynthesizeOptions {
-  text: string;
-  voice: string;
-  prosody: Prosody;
+interface SynthesizeOptions extends Omit<PlayerSpeakRequest, "source"> {
   onAudio: (chunk: Uint8Array<ArrayBuffer>) => void;
-  onWordBoundary?: (boundary: WordBoundary) => void;
+  onWordBoundary: (boundary: WordBoundary) => void;
   signal?: AbortSignal;
   outputFormat?: OutputFormat;
   openSocket?: (url: string) => WebSocket;
@@ -68,13 +65,13 @@ async function createSynthesizeUrl() {
   return `${SYNTHESIZE_URL}?${parameters}`;
 }
 
-// Streams one request and resolves on turn.end. The gateway turns down anything whose User-Agent does
-// not say Edge, which the browser sets itself - the extension rewrites it with declarativeNetRequest,
+// Streams one request and resolves on turn.end. The gateway turns down any User-Agent but Edge's own
+// (research/README.md), and the browser sets that header itself - the extension rewrites it with declarativeNetRequest,
 // Node passes openEdgeSocket
 async function synthesizeOnce({
   text,
   voice,
-  prosody,
+  rate,
   onAudio,
   onWordBoundary,
   signal,
@@ -85,86 +82,72 @@ async function synthesizeOnce({
   const socket = openSocket(await createSynthesizeUrl());
   socket.binaryType = SOCKET_BINARY_TYPE;
 
-  return new Promise<void>((resolve, reject) => {
-    let isFinished = false;
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
 
-    function finish(error?: unknown) {
-      if (isFinished) {
-        return;
-      }
+  function onAbort() {
+    reject(signal?.reason);
+  }
 
-      isFinished = true;
-      signal?.removeEventListener(ABORT_EVENT, onAbort);
-      const isOpenOrConnecting = socket.readyState <= WebSocket.OPEN;
-      if (isOpenOrConnecting) {
-        socket.close(NORMAL_CLOSURE_CODE);
-      }
-
-      if (error === undefined) {
-        resolve();
-        return;
-      }
-
-      reject(error);
+  function handleTextFrame(data: string) {
+    const frame = parseTextFrame(data);
+    if (frame.path === FramePath.TURN_END) {
+      resolve();
+      return;
     }
 
-    function onAbort() {
-      finish(signal?.reason);
+    if (frame.path !== FramePath.AUDIO_METADATA) {
+      return;
     }
 
-    function handleTextFrame(data: string) {
-      const frame = parseTextFrame(data);
-      if (frame.path === FramePath.TURN_END) {
-        finish();
-        return;
-      }
-
-      const isWordMetadata = frame.path === FramePath.AUDIO_METADATA && onWordBoundary !== undefined;
-      if (!isWordMetadata) {
-        return;
-      }
-
-      for (const boundary of parseWordBoundaries(frame.body)) {
-        onWordBoundary(boundary);
-      }
+    for (const boundary of parseWordBoundaries(frame.body)) {
+      onWordBoundary(boundary);
     }
+  }
 
-    function handleBinaryFrame(data: ArrayBuffer) {
-      const frame = parseBinaryFrame(data);
-      const hasAudio = frame.path === FramePath.AUDIO && frame.audio.byteLength > 0;
-      if (hasAudio) {
-        onAudio(frame.audio);
-      }
+  function handleBinaryFrame(data: ArrayBuffer) {
+    const frame = parseBinaryFrame(data);
+    const hasAudio = frame.path === FramePath.AUDIO && frame.audio.byteLength > 0;
+    if (hasAudio) {
+      onAudio(frame.audio);
     }
+  }
 
-    signal?.addEventListener(ABORT_EVENT, onAbort);
-
-    socket.onopen = () => {
-      socket.send(configMessage(outputFormat));
-      socket.send(
-        ssmlMessage({
-          requestId: createId(),
-          ssml: buildSsml({
-            text,
-            voice,
-            prosody
-          })
+  signal?.addEventListener(ABORT_EVENT, onAbort);
+  socket.onopen = () => {
+    socket.send(configMessage(outputFormat));
+    socket.send(
+      ssmlMessage({
+        requestId: createId(),
+        ssml: buildSsml({
+          text,
+          voice,
+          rate
         })
-      );
-    };
-    socket.onmessage = event => {
-      if (typeof event.data === "string") {
-        handleTextFrame(event.data);
-        return;
-      }
+      })
+    );
+  };
+  socket.onmessage = ({ data }) => {
+    if (typeof data === "string") {
+      handleTextFrame(data);
+      return;
+    }
 
-      if (event.data instanceof ArrayBuffer) {
-        handleBinaryFrame(event.data);
-      }
-    };
-    socket.onerror = () => finish(new Error("The Read Aloud service refused the connection"));
-    socket.onclose = event => finish(new Error(`Connection dropped before the audio finished (${event.code})`));
-  });
+    if (data instanceof ArrayBuffer) {
+      handleBinaryFrame(data);
+    }
+  };
+  socket.onerror = () => reject(new Error("The Read Aloud service refused the connection"));
+  socket.onclose = ({ code }) => reject(new Error(`Connection dropped before the audio finished (${code})`));
+
+  try {
+    await promise;
+  } finally {
+    signal?.removeEventListener(ABORT_EVENT, onAbort);
+    const isOpenOrConnecting = socket.readyState <= WebSocket.OPEN;
+    if (isOpenOrConnecting) {
+      socket.close(NORMAL_CLOSURE_CODE);
+    }
+  }
 }
 
 // The gateway turns down roughly one handshake in three at random, so a request that fails before any

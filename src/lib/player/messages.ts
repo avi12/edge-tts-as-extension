@@ -5,8 +5,6 @@ import type { Voice } from "@/lib/edge-tts/voice-list";
 import type { ControlCommand, PlayerSpeakRequest, PlayerVoiceChange, SpeakRequest } from "./message-schemas";
 import type { SpeakingState } from "./player-state";
 
-export type { ControlCommand, SpeakRequest };
-
 // One runtime bus carries both halves of the extension, and the message type is the routing: the
 // background answers Speak and Control, the offscreen player answers the Player pair. The strings are
 // ours - @webext-core/messaging keys its protocol map by them, so they only have to stay distinct

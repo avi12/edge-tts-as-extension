@@ -1,7 +1,6 @@
 import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-bridge";
-import { Command } from "@/lib/player/command";
 import type { SpeakingState } from "@/lib/player/player-state";
-import { isReadingStatus, PlayerStatus } from "@/lib/player/player-status";
+import { Command, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
 
 import type { NarrationEngine, ReportState } from "./engine";
 

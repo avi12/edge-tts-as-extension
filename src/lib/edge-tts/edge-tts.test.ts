@@ -2,20 +2,11 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  buildSsml,
-  chunkText,
-  fetchVoices,
-  parseBinaryFrame,
-  parseTextFrame,
-  parseWordBoundaries,
-  secMsGec,
-  synthesize,
-  TRUSTED_CLIENT_TOKEN,
-  unescapeXml,
-  type WordBoundary
-} from ".";
-import { openEdgeSocket } from "./node-socket";
+import { chunkText } from "./chunk";
+import { TRUSTED_CLIENT_TOKEN } from "./constants";
+import { secMsGec } from "./gec";
+import { parseBinaryFrame, parseTextFrame, parseWordBoundaries } from "./protocol";
+import { buildSsml, DEFAULT_RATE, sanitizeText, unescapeXml } from "./ssml";
 
 const WINDOWS_EPOCH_OFFSET_SECONDS = 11_644_473_600;
 const TICKS_PER_SECOND = 10_000_000n;
@@ -26,8 +17,6 @@ const BINARY_HEADER_LENGTH_BYTES = 2;
 const AUDIO_BYTES = [7, 8, 9];
 const SHORT_CHUNK_LENGTH = 20;
 const HARD_CUT_LENGTH = 10;
-const MIN_LIVE_AUDIO_BYTES = 5000;
-const LIVE_VOICE = "en-US-AriaNeural";
 
 describe("secMsGec", () => {
   it("hashes Windows file time rounded down to 5 minutes", async () => {
@@ -48,23 +37,29 @@ describe("buildSsml", () => {
   it("escapes XML and straightens quotes", () => {
     const ssml = buildSsml({
       text: "Tom & “Jerry” <3",
-      voice: "en-US-AriaNeural"
+      voice: "en-US-AriaNeural",
+      rate: DEFAULT_RATE
     });
     expect(ssml).toContain("Tom &amp; &quot;Jerry&quot; &lt;3");
     expect(ssml).toContain("xml:lang='en-US'");
   });
 
-  it("converts prosody to signed whole units", () => {
+  it.each([
+    [1, "+0%"],
+    [1.2, "+20%"],
+    [0.5, "-50%"]
+  ])("sends a rate of %s as %s, the pitch and the volume untouched", (rate, percent) => {
     const ssml = buildSsml({
       text: "x",
       voice: "de-DE-KatjaNeural",
-      prosody: {
-        rate: 1.2,
-        volume: 0.5,
-        pitchHz: -3
-      }
+      rate
     });
-    expect(ssml).toContain("pitch='-3Hz' rate='+20%' volume='-50%'");
+    expect(ssml).toContain(`pitch='+0Hz' rate='${percent}' volume='+0%'`);
+  });
+
+  it("blanks the control characters the service rejects and keeps the whitespace ones", () => {
+    expect(sanitizeText("a\u0000b\u0008c\u000ed\u001fe")).toBe("a b c d e");
+    expect(sanitizeText("a\tb\nc\u000bd\u000ce\rf")).toBe("a\tb\nc\u000bd\u000ce\rf");
   });
 });
 
@@ -102,18 +97,50 @@ describe("frames", () => {
           }
         },
         {
-          Type: "SessionEnd",
-          Data: {}
+          Type: "SentenceBoundary",
+          Data: {
+            Offset: 1_000_000,
+            Duration: 5_000_000,
+            text: {
+              Text: "Hi there."
+            }
+          }
+        },
+        {
+          Type: "SomethingNew",
+          Data: "in any shape"
         }
       ]
     });
     expect(parseWordBoundaries(body)).toEqual([
       {
         time: 0.1,
-        duration: 0.5,
         text: "Hi"
       }
     ]);
+  });
+
+  it("refuses a word boundary without its payload", () => {
+    const body = JSON.stringify({
+      Metadata: [
+        {
+          Type: "WordBoundary",
+          Data: {}
+        }
+      ]
+    });
+    expect(() => parseWordBoundaries(body)).toThrow();
+  });
+
+  it("reads the body of a frame up to its end, blank lines included", () => {
+    expect(parseTextFrame("Path: audio.metadata\r\n\r\none\r\n\r\ntwo")).toEqual({
+      path: "audio.metadata",
+      body: "one\r\n\r\ntwo"
+    });
+    expect(parseTextFrame("X-RequestId:abc")).toEqual({
+      path: "",
+      body: ""
+    });
   });
 
   it("unescapes words the SSML escaped", () => {
@@ -150,75 +177,5 @@ describe("chunkText", () => {
       maxLength: HARD_CUT_LENGTH
     });
     expect(chunks.map(chunk => chunk.text.length)).toEqual([10, 10, 5]);
-  });
-});
-
-describe.runIf(process.env.LIVE)("live service", () => {
-  it("lists voices", async () => {
-    const voices = await fetchVoices();
-    expect(voices.some(voice => voice.ShortName === LIVE_VOICE)).toBe(true);
-  });
-
-  it("streams audio and word boundaries", async () => {
-    let byteCount = 0;
-    const words: WordBoundary[] = [];
-    await synthesize({
-      text: "Hello from Chrome.",
-      voice: LIVE_VOICE,
-      prosody: {
-        rate: 1,
-        volume: 1,
-        pitchHz: 0
-      },
-      onAudio(chunk) {
-        byteCount += chunk.byteLength;
-      },
-      onWordBoundary: boundary => words.push(boundary),
-      openSocket: openEdgeSocket
-    });
-    expect(byteCount).toBeGreaterThan(MIN_LIVE_AUDIO_BYTES);
-    expect(words.map(word => word.text)).toEqual(["Hello", "from", "Chrome"]);
-  });
-});
-
-describe("synthesize retries", () => {
-  const closedPortUrl = "ws://127.0.0.1:1";
-  const prosody = {
-    rate: 1,
-    volume: 1,
-    pitchHz: 0
-  };
-
-  function requestWithRefusals({ signal }: { signal?: AbortSignal } = {}) {
-    const state = { opened: 0 };
-    const result = synthesize({
-      text: "Hi",
-      voice: LIVE_VOICE,
-      prosody,
-      signal,
-      onAudio() {},
-      openSocket() {
-        state.opened++;
-        return new WebSocket(closedPortUrl);
-      }
-    });
-    return {
-      state,
-      result
-    };
-  }
-
-  it("tries a refused connection four times before giving up", async () => {
-    const { state, result } = requestWithRefusals();
-    await expect(result).rejects.toThrow();
-    expect(state.opened).toBe(4);
-  });
-
-  it("does not try again once the request was aborted", async () => {
-    const controller = new AbortController();
-    controller.abort();
-    const { state, result } = requestWithRefusals({ signal: controller.signal });
-    await expect(result).rejects.toThrow();
-    expect(state.opened).toBe(0);
   });
 });

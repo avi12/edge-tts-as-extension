@@ -4,7 +4,7 @@ import { defineCustomEventMessaging } from "@webext-core/messaging/page";
 // the page/extension world boundary, and this module is zod-free: the page side ships inside every
 // narrated artifact, and the background validates whatever the page asks for
 import type { Voice } from "@/lib/edge-tts/voice-list";
-import type { ControlCommand, SpeakRequest } from "@/lib/player/messages";
+import type { ControlCommand, SpeakRequest } from "@/lib/player/message-schemas";
 import type { SpeakingState } from "@/lib/player/player-state";
 
 // Ours, named after the extension so it cannot collide with another custom event on a page it shares:

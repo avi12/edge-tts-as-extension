@@ -21,7 +21,7 @@ export enum FramePath {
 // Path, X-RequestId and X-Timestamp are this socket's framing alone - no Microsoft page mentions them.
 // Content-Type is the HTTP header of that name, reused inside a text frame
 // https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Content-Type
-enum Header {
+enum FrameHeader {
   REQUEST_ID = "X-RequestId",
   TIMESTAMP = "X-Timestamp",
   CONTENT_TYPE = "Content-Type",
@@ -34,12 +34,16 @@ const LINE_BREAK = "\r\n";
 const HEADER_SEPARATOR = ":";
 const HEADER_BODY_SEPARATOR = `${LINE_BREAK}${LINE_BREAK}`;
 const BINARY_HEADER_LENGTH_BYTES = 2;
+const PATH_LINE = new RegExp(`^${FrameHeader.PATH}${HEADER_SEPARATOR}(.*)$`, "m");
+
 // The two content types Edge's frames declare, verbatim. application/ssml+xml is the one the REST
 // reference documents for an SSML body, same service, other front door; the JSON one carries
 // speech.config, which nothing published describes
 // https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech
-const JSON_CONTENT_TYPE = "application/json; charset=utf-8";
-const SSML_CONTENT_TYPE = "application/ssml+xml";
+enum ContentType {
+  JSON = "application/json; charset=utf-8",
+  SSML = "application/ssml+xml"
+}
 
 // The metadata type Edge's wordBoundary.js keeps - it drops every entry of any other type
 // Azure's SDK raises the same thing as a WordBoundary event, so the concept is documented while this
@@ -47,32 +51,31 @@ const SSML_CONTENT_TYPE = "application/ssml+xml";
 // https://learn.microsoft.com/azure/ai-services/speech-service/how-to-speech-synthesis#subscribe-to-synthesizer-events
 const WORD_BOUNDARY_TYPE = "WordBoundary";
 
-// The envelope wordBoundary.js parses: Metadata entries, each a Type and its Data
-const metadataSchema = z.object({
-  Metadata: z.array(
-    z.object({
-      Type: z.string(),
-      Data: z.unknown()
-    })
-  )
-});
-
 // Offset and text.Text are the fields wordBoundary.js reads; Duration rides along in the same payload,
-// which Edge ignores. The SDK event above documents the same three under longer names - AudioOffset,
+// unread there and here. The SDK event above documents the same three under longer names - AudioOffset,
 // Duration and Text - and says offsets arrive "in ticks", the 100 ns unit TICKS_PER_SECOND divides by
 const wordBoundarySchema = z
   .object({
-    Offset: z.number(),
-    Duration: z.number(),
-    text: z.object({ Text: z.string() })
+    Type: z.literal(WORD_BOUNDARY_TYPE),
+    Data: z.object({
+      Offset: z.int().nonnegative(),
+      text: z.object({ Text: z.string() })
+    })
   })
-  .transform(({ Offset: offset, Duration: duration, text }) => ({
+  .transform(({ Data: { Offset: offset, text } }) => ({
     time: offset / TICKS_PER_SECOND,
-    duration: duration / TICKS_PER_SECOND,
     text: unescapeXml(text.Text)
   }));
 
 export type WordBoundary = z.infer<typeof wordBoundarySchema>;
+
+// Known by its Type alone, so a type Microsoft adds later is dropped like the rest
+const otherMetadataSchema = z
+  .object({ Type: z.string().refine(type => type !== WORD_BOUNDARY_TYPE) })
+  .transform(() => null);
+
+// The envelope wordBoundary.js parses: Metadata entries, each a Type and its Data
+const metadataSchema = z.object({ Metadata: z.array(z.union([wordBoundarySchema, otherMetadataSchema])) });
 
 // Edge uses 32 random hex characters (a UUID without dashes) for ids - its uuid.js hexes 16 random bytes
 export function createId() {
@@ -84,13 +87,9 @@ function createTimestamp() {
   return `${new Date().toString()}Z`;
 }
 
-function formatTextFrame({ headers, body }: { headers: Record<string, string>; body: string }) {
-  let head = "";
-  for (const [name, value] of Object.entries(headers)) {
-    head += `${name}${HEADER_SEPARATOR}${value}${LINE_BREAK}`;
-  }
-
-  return `${head}${LINE_BREAK}${body}`;
+function formatTextFrame({ headers, body }: { headers: Partial<Record<FrameHeader, string>>; body: string }) {
+  const head = Object.entries(headers).map(([name, value]) => `${name}${HEADER_SEPARATOR}${value}`);
+  return `${head.join(LINE_BREAK)}${HEADER_BODY_SEPARATOR}${body}`;
 }
 
 export function configMessage(outputFormat = DEFAULT_OUTPUT_FORMAT) {
@@ -114,9 +113,9 @@ export function configMessage(outputFormat = DEFAULT_OUTPUT_FORMAT) {
   };
   return formatTextFrame({
     headers: {
-      [Header.TIMESTAMP]: createTimestamp(),
-      [Header.CONTENT_TYPE]: JSON_CONTENT_TYPE,
-      [Header.PATH]: FramePath.SPEECH_CONFIG
+      [FrameHeader.TIMESTAMP]: createTimestamp(),
+      [FrameHeader.CONTENT_TYPE]: ContentType.JSON,
+      [FrameHeader.PATH]: FramePath.SPEECH_CONFIG
     },
     body: JSON.stringify(config)
   });
@@ -125,56 +124,36 @@ export function configMessage(outputFormat = DEFAULT_OUTPUT_FORMAT) {
 export function ssmlMessage({ requestId, ssml }: { requestId: string; ssml: string }) {
   return formatTextFrame({
     headers: {
-      [Header.REQUEST_ID]: requestId,
-      [Header.CONTENT_TYPE]: SSML_CONTENT_TYPE,
-      [Header.TIMESTAMP]: createTimestamp(),
-      [Header.PATH]: FramePath.SSML
+      [FrameHeader.REQUEST_ID]: requestId,
+      [FrameHeader.CONTENT_TYPE]: ContentType.SSML,
+      [FrameHeader.TIMESTAMP]: createTimestamp(),
+      [FrameHeader.PATH]: FramePath.SSML
     },
     body: ssml
   });
 }
 
-function parseHeaders(block: string) {
-  const headers: Record<string, string> = {};
-  for (const line of block.split(LINE_BREAK)) {
-    const iSeparator = line.indexOf(HEADER_SEPARATOR);
-    if (iSeparator > 0) {
-      headers[line.slice(0, iSeparator)] = line.slice(iSeparator + 1).trim();
-    }
-  }
-
-  return headers;
+function readPath(head: string) {
+  return PATH_LINE.exec(head)?.[1]?.trim() ?? "";
 }
 
 export function parseTextFrame(data: string) {
-  const iSeparator = data.indexOf(HEADER_BODY_SEPARATOR);
-  const hasBody = iSeparator >= 0;
-  const headers = parseHeaders(hasBody ? data.slice(0, iSeparator) : data);
+  const [head = "", ...bodyParts] = data.split(HEADER_BODY_SEPARATOR);
   return {
-    path: headers[Header.PATH] ?? "",
-    headers,
-    body: hasBody ? data.slice(iSeparator + HEADER_BODY_SEPARATOR.length) : ""
+    path: readPath(head),
+    body: bodyParts.join(HEADER_BODY_SEPARATOR)
   };
 }
 
 export function parseBinaryFrame(buffer: ArrayBuffer) {
   const headerLength = new DataView(buffer).getUint16(0);
-  const header = new TextDecoder().decode(new Uint8Array(buffer, BINARY_HEADER_LENGTH_BYTES, headerLength));
+  const head = new TextDecoder().decode(new Uint8Array(buffer, BINARY_HEADER_LENGTH_BYTES, headerLength));
   return {
-    path: parseHeaders(header)[Header.PATH] ?? "",
+    path: readPath(head),
     audio: new Uint8Array(buffer, BINARY_HEADER_LENGTH_BYTES + headerLength)
   };
 }
 
 export function parseWordBoundaries(body: string) {
-  const { Metadata: metadata } = metadataSchema.parse(JSON.parse(body));
-  const boundaries: WordBoundary[] = [];
-  for (const { Type: type, Data: data } of metadata) {
-    const isWordBoundary = type === WORD_BOUNDARY_TYPE;
-    if (isWordBoundary) {
-      boundaries.push(wordBoundarySchema.parse(data));
-    }
-  }
-
-  return boundaries;
+  return metadataSchema.parse(JSON.parse(body)).Metadata.filter(boundary => boundary !== null);
 }

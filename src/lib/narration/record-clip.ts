@@ -1,13 +1,9 @@
-import {
-  DEFAULT_PROSODY,
-  MP3_BITS_PER_SECOND,
-  OUTPUT_MIME_TYPES,
-  OutputFormat,
-  synthesize,
-  type Voice,
-  type WordBoundary
-} from "@/lib/edge-tts";
+import { synthesize } from "@/lib/edge-tts/client";
+import { MP3_BITS_PER_SECOND, OUTPUT_MIME_TYPES, OutputFormat } from "@/lib/edge-tts/constants";
 import { openEdgeSocket } from "@/lib/edge-tts/node-socket";
+import type { WordBoundary } from "@/lib/edge-tts/protocol";
+import { DEFAULT_RATE } from "@/lib/edge-tts/ssml";
+import type { Voice } from "@/lib/edge-tts/voice-list";
 
 import { parseNarrationScript, timeNarration } from "./narration";
 import type { NarrationClip } from "./narration-clip";
@@ -23,12 +19,10 @@ export async function recordClip({
   voice,
   pinnedVoice,
   declaredLanguage,
-  rate = DEFAULT_PROSODY.rate
-}: {
+  rate = DEFAULT_RATE
+}: Pick<NarrationClip, "pinnedVoice" | "declaredLanguage"> & {
   script: string;
   voice: Voice;
-  pinnedVoice: string | null;
-  declaredLanguage: string | null;
   rate?: number;
 }) {
   const { text, cues } = parseNarrationScript(script);
@@ -37,10 +31,7 @@ export async function recordClip({
   await synthesize({
     text,
     voice: voice.ShortName,
-    prosody: {
-      ...DEFAULT_PROSODY,
-      rate
-    },
+    rate,
     outputFormat: OutputFormat.MP3,
     openSocket: openEdgeSocket,
     onAudio: chunk => chunks.push(chunk),
@@ -74,3 +65,5 @@ export async function recordClip({
     audio
   };
 }
+
+export type RecordedClip = Awaited<ReturnType<typeof recordClip>>;

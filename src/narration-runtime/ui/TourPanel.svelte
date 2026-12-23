@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { SpeakingState } from "@/lib/player/player-state";
-  import { PlayerStatus } from "@/lib/player/player-status";
+  import { PlayerStatus } from "@/lib/player/player-vocabulary";
   import { getVoiceLabel } from "@/lib/voices/voice-names";
 
   import { interest } from "./interest";

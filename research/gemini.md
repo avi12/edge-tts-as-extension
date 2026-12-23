@@ -115,21 +115,40 @@ The speech server itself accepts the names signed out, and quietly uses its defa
 The table is Gemini's list. The synthesizer also speaks English as `lyra` and `nova`, but French as `E22`,
 `E20` or `E5` came back in the `orbit` voice, and Hebrew in an older one that has no name here.
 
-| Id | Shown as | Gender | en-US | fr-FR | he-IL |
-| --- | --- | --- | --- | --- | --- |
-| `E22` (default) | Polaris | female | yes | yes | yes |
-| `ursa` | Ursa | female | yes | yes | yes |
-| `vega` | Vega | female | yes | yes | yes |
-| `capella` | Capella | female | yes | yes | yes |
-| `eclipse` | Eclipse | female | yes | yes | yes |
-| `orbit` | Orbit | male | yes | yes | yes |
-| `dipper` | Dipper | male | yes | yes | yes |
-| `pegasus` | Pegasus | male | yes | yes | yes |
-| `orion` | Orion | male | yes | yes | yes |
-| `lyra` | Lyra | female | - | yes | yes |
-| `nova` | Nova | male | - | yes | yes |
-| `E20` | Flare | female | yes | - | - |
-| `E5` | Glow | male | yes | - | - |
+| Id | Shown as | Gender | Accent in English | en-US | fr-FR | he-IL |
+| --- | --- | --- | --- | --- | --- | --- |
+| `E22` (default) | Polaris | female | British | yes | yes | yes |
+| `ursa` | Ursa | female | American | yes | yes | yes |
+| `vega` | Vega | female | American | yes | yes | yes |
+| `capella` | Capella | female | British | yes | yes | yes |
+| `eclipse` | Eclipse | female | American | yes | yes | yes |
+| `orbit` | Orbit | male | American | yes | yes | yes |
+| `dipper` | Dipper | male | American | yes | yes | yes |
+| `pegasus` | Pegasus | male | American | yes | yes | yes |
+| `orion` | Orion | male | American | yes | yes | yes |
+| `lyra` | Lyra | female | American | - | yes | yes |
+| `nova` | Nova | male | American | - | yes | yes |
+| `E20` | Flare | female | American | yes | - | - |
+| `E5` | Glow | male | American | yes | - | - |
+
+### Accents
+
+The server does not say what accent a voice has. Without a locale it calls all of them `en-us`, even a name it
+does not know. So the accents were measured, on two texts full of R sounds:
+
+- An American R pulls the third formant down onto the second, and a British speaker drops most of those Rs. In
+  Polaris and Capella that shows in under 3% of the frames, in the others in 16 to 30%. Orbit is the exception
+  with 5 to 7%. A few of Microsoft's American voices score that low too, so this test alone does not settle it
+- Compared by sound (MFCCs aligned with DTW) with 54 recordings whose locale is known (24 Microsoft voices, and the ten
+  any-language voices asked for `en-GB`, `en-AU` and `en-IN`), Polaris and Capella come out
+  nearest to `en-GB` and the other eleven, Orbit too, to `en-US`. The same test got 52 and 51 of those 54 right.
+  Its mistakes were between `en-GB` and `en-AU`, and a child's voice
+- Gemini's app used to describe its voices, and Capella was "British Accent" there
+  ([9to5Google, August 2024](https://9to5google.com/2024/08/15/gemini-live-rolling-out/)). Polaris came later, and
+  by ear it is British too
+
+Asked for `en-GB`, `en-AU` or `en-IN`, the ten voices that read any language change their accent to it. `E22`, `E20`
+and `E5` give way to another voice there.
 
 ## What the server checks
 

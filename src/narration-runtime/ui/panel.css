@@ -91,7 +91,7 @@ output.voice:hover::after {
   font: inherit;
 
   &:focus-visible,
-  [aria-selected="true"] > & {
+  &[aria-current] {
     background: var(--narrator-fill);
     color: var(--narrator-on-fill);
   }
@@ -108,9 +108,16 @@ output.voice:hover::after {
   &:popover-open {
     display: flex;
   }
+}
 
+.voice-filter {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+
+  /* On a line of its own, under the company and the language */
   [type="search"] {
-    flex: none;
+    flex: 1 0 100%;
     padding: 4px 6px;
     border: 0;
     border-bottom: 2px solid var(--narrator-ink);
@@ -118,20 +125,15 @@ output.voice:hover::after {
     color: inherit;
     font: inherit;
   }
-}
-
-.voice-filter {
-  display: flex;
-  flex: none;
-  border-bottom: 2px solid var(--narrator-ink);
 
   fieldset {
     display: flex;
     flex: none;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-inline-end: 2px solid var(--narrator-ink);
+    border: 0 solid var(--narrator-ink);
+    border-inline-end-width: 2px;
+    border-bottom-width: 2px;
   }
 
   /* Out of sight, not out of the accessibility tree */
@@ -166,6 +168,7 @@ output.voice:hover::after {
     min-width: 0;
     padding: 4px 6px;
     border: 0;
+    border-bottom: 2px solid var(--narrator-ink);
     background: var(--narrator-ground);
     color: inherit;
     font: inherit;

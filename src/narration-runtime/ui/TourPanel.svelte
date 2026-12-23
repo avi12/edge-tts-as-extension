@@ -189,7 +189,7 @@
     const isOpened = event.newState === OPEN_STATE;
     if (isOpened) {
       elVoiceSearch?.focus({ preventScroll: true });
-      scrollToMiddle(elVoiceList?.querySelector<HTMLElement>("[aria-selected='true']"));
+      scrollToMiddle(elVoiceList?.querySelector<HTMLElement>(".option:has([aria-current])"));
     }
   }
 </script>
@@ -250,7 +250,7 @@
         ontoggle={onVoiceListToggle}
         popover="auto"
       >
-        <div class="voice-filter">
+        <search class="voice-filter">
           {#if providers.length > 1}
             <fieldset>
               <legend>Voices by</legend>
@@ -273,20 +273,25 @@
               <option value={option.language}>{option.name}</option>
             {/each}
           </select>
-        </div>
-        <input
-          bind:this={elVoiceSearch}
-          aria-label="Search voices"
-          autocomplete="off"
-          placeholder="Search voices"
-          type="search"
-          bind:value={voiceQuery}
-        />
-        <ul aria-label="Voices" role="listbox">
+          <input
+            bind:this={elVoiceSearch}
+            aria-label="Search voices"
+            autocomplete="off"
+            placeholder="Search voices"
+            type="search"
+            bind:value={voiceQuery}
+          />
+        </search>
+        <ul aria-label="Voices">
           {#each shownVoices as option (option.ShortName)}
             {const tipId = $derived(`${ElementId.VOICE_TIP}-${option.ShortName}`)}
-            <li class="option" aria-selected={option.ShortName === voice} role="option">
-              <button {@attach interest(tipId)} onclick={() => pickVoice(option.ShortName)} type="button">
+            <li class="option">
+              <button
+                {@attach interest(tipId)}
+                aria-current={option.ShortName === voice || undefined}
+                onclick={() => pickVoice(option.ShortName)}
+                type="button"
+              >
                 {@render labelWithTip({ tipId, label: getOptionLabel(option) })}
               </button>
             </li>

@@ -57,7 +57,7 @@ function decodeAttribute(value: string) {
 export function readCards(html: string) {
   const cards: Card[] = [];
   const openElements: OpenElement[] = [];
-  let rootLanguage: string | null | undefined;
+  let rootLanguage: string | null = null;
 
   function readElement(element: PageElement) {
     const { tagName } = element;
@@ -72,9 +72,8 @@ export function readCards(html: string) {
     }
 
     const ownLanguage = readAttribute(LANGUAGE_ATTRIBUTE);
-    const isFirstElement = rootLanguage === undefined;
-    if (isFirstElement) {
-      rootLanguage = ownLanguage;
+    if (tagName === PageTag.HTML) {
+      rootLanguage ??= ownLanguage;
     }
 
     const cueName = readAttribute(NarrationAttribute.CUE);
@@ -92,7 +91,7 @@ export function readCards(html: string) {
         script,
         pinnedVoice: readAttribute(NarrationAttribute.VOICE),
         cardLanguage: language,
-        rootLanguage: rootLanguage ?? null,
+        rootLanguage,
         cueNames: []
       };
       cards.push(card);

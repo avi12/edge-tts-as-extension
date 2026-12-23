@@ -54,6 +54,16 @@ it("reads each card with its voice, language and cues", () => {
   ]);
 });
 
+it("takes the page's language from its html element only", () => {
+  const { stdout } = readInBun(`<section lang="fr" data-narrate="Bonjour"></section>`);
+  expect(JSON.parse(stdout)).toMatchObject([
+    {
+      cardLanguage: "fr",
+      rootLanguage: null
+    }
+  ]);
+});
+
 it("names the element whose end tag is missing", () => {
   const { stderr, status } = readInBun(`<ul><li data-narrate="One">a<li>b</ul><p>c`);
   expect(stderr).toContain("A <li> is never closed");

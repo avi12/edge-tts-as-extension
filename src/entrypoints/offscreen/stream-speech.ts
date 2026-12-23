@@ -1,13 +1,31 @@
 import { chunkText } from "@/lib/edge-tts/chunk";
 import { synthesize } from "@/lib/edge-tts/client";
-import { sanitizeText } from "@/lib/edge-tts/ssml";
+import { DEFAULT_OUTPUT_FORMAT, OUTPUT_MIME_TYPES, OutputFormat } from "@/lib/edge-tts/constants";
+import { DEFAULT_RATE, sanitizeText } from "@/lib/edge-tts/ssml";
+import { MAX_REQUEST_LENGTH, synthesizeWithGoogle } from "@/lib/google-tts/client";
 import type { WordTiming } from "@/lib/narration/narration-clip";
 import { createWordLocator } from "@/lib/narration/words";
 import type { PlayerSpeakRequest } from "@/lib/player/message-schemas";
+import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 
 import { openAudioBuffer } from "./audio-buffer";
 
-// Plays text the way Edge does: streams WebM/Opus from the service straight into a MediaSource, so
+const SPEECH_SERVICES = {
+  [VoiceProvider.MICROSOFT]: {
+    synthesize,
+    mimeType: OUTPUT_MIME_TYPES[DEFAULT_OUTPUT_FORMAT],
+    maxLength: undefined,
+    isRateSpoken: true
+  },
+  [VoiceProvider.GOOGLE]: {
+    synthesize: synthesizeWithGoogle,
+    mimeType: OUTPUT_MIME_TYPES[OutputFormat.MP3],
+    maxLength: MAX_REQUEST_LENGTH,
+    isRateSpoken: false
+  }
+};
+
+// Plays text the way Edge does: streams the service's audio straight into a MediaSource, so
 // speech starts before the whole text is synthesized. Long text is split into several requests, and
 // the SourceBuffer runs in "sequence" mode so each request's audio lands right after the previous one
 export async function streamSpeech({
@@ -24,20 +42,29 @@ export async function streamSpeech({
   onWord: (word: WordTiming) => void;
   onAudioAppended: () => Promise<void>;
 }) {
+  const service = SPEECH_SERVICES[getVoiceProvider(voice)];
+  // The default rate, because loading a source sets the element's own rate back to it
+  // https://html.spec.whatwg.org/multipage/media.html#dom-media-defaultplaybackrate
+  elAudio.defaultPlaybackRate = service.isRateSpoken ? DEFAULT_RATE : rate;
   const audioBuffer = await openAudioBuffer({
     elAudio,
+    mimeType: service.mimeType,
     signal
   });
   const spokenText = sanitizeText(text);
+  const chunks = chunkText({
+    text: spokenText,
+    maxLength: service.maxLength
+  });
 
-  for (const chunk of chunkText({ text })) {
+  for (const chunk of chunks) {
     const chunkStart = Promise.withResolvers<number>();
     const locateWord = createWordLocator({
       text: spokenText,
       iStart: chunk.start
     });
 
-    await synthesize({
+    await service.synthesize({
       text: chunk.text,
       voice,
       rate,

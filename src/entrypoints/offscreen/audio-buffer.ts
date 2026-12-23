@@ -1,4 +1,3 @@
-import { DEFAULT_OUTPUT_FORMAT, OUTPUT_MIME_TYPES } from "@/lib/edge-tts/constants";
 import { DomExceptionName, isDomException } from "@/lib/errors";
 
 // Both are ours, not the platform's: how much played audio is kept behind the playhead when the buffer
@@ -48,7 +47,15 @@ function tryAppendBuffer({ sourceBuffer, bytes }: { sourceBuffer: SourceBuffer; 
   }
 }
 
-export async function openAudioBuffer({ elAudio, signal }: { elAudio: HTMLAudioElement; signal: AbortSignal }) {
+export async function openAudioBuffer({
+  elAudio,
+  mimeType,
+  signal
+}: {
+  elAudio: HTMLAudioElement;
+  mimeType: string;
+  signal: AbortSignal;
+}) {
   const mediaSource = new MediaSource();
   // createObjectURL takes "a Blob (such as a File) or MediaSource object", which is the only way an
   // audio element reads from a MediaSource
@@ -58,7 +65,7 @@ export async function openAudioBuffer({ elAudio, signal }: { elAudio: HTMLAudioE
     target: mediaSource,
     event: MediaSourceEvent.SOURCE_OPEN
   });
-  const sourceBuffer = mediaSource.addSourceBuffer(OUTPUT_MIME_TYPES[DEFAULT_OUTPUT_FORMAT]);
+  const sourceBuffer = mediaSource.addSourceBuffer(mimeType);
   sourceBuffer.mode = SOURCE_BUFFER_MODE;
   let queue = Promise.resolve(0);
 

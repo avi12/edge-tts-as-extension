@@ -40,7 +40,6 @@
     "esbuild": "^0.28.2",
     "ext-dev-server": "github:avi12/ext-dev-server#v0.7.7",
     "fallow": "3.59.1",
-    "linkedom": "^0.18.15",
     "lint-config": "github:avi12/lint-config#v0.16.0",
     "oxfmt": "^0.84.0",
     "oxlint": "1.99.0",

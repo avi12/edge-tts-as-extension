@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
 import type * as narrationBridge from "@/lib/narration/narration-bridge";
+import { NarrationMessage } from "@/lib/narration/narration-bridge";
 import type { NarrationClip } from "@/lib/narration/narration-clip";
 import type { HostRecording } from "@/lib/narration/narration-host";
 import type { SpeakingState } from "@/lib/player/player-state";
@@ -24,12 +25,20 @@ const RECORDING: HostRecording = {
   ]
 };
 
+const bridge = vi.hoisted(() => ({
+  handlers: new Map<string, () => void>(),
+  sent: new Array<string>()
+}));
+
 vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
   ...(await importOriginal<typeof narrationBridge>()),
-  // A page without the extension: nothing it sends is ever answered
+  // Nothing the page sends is ever answered, as on a page without the extension
   narrationMessenger: {
-    onMessage: vi.fn(),
-    sendMessage: vi.fn(() => new Promise(() => {}))
+    onMessage: (key: string, handler: () => void) => bridge.handlers.set(key, handler),
+    sendMessage(key: string) {
+      bridge.sent.push(key);
+      return new Promise(() => {});
+    }
   }
 }));
 vi.mock("@/narration-runtime/ui/shadow-hosts", () => ({ createTourPanel: vi.fn() }));
@@ -96,6 +105,10 @@ class FakeAudio extends EventTarget {
   }
 }
 
+function announceExtension() {
+  bridge.handlers.get(NarrationMessage.EXTENSION_READY)?.();
+}
+
 // Every event the fake audio still has to fire comes before this settles
 async function letAudioReport() {
   await new Promise(resolve => setTimeout(resolve, AUDIO_REPORT_MS));
@@ -148,8 +161,8 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
     return states.map(state => state?.status);
   }
 
-  // The first render is the empty panel, the second has the voices
-  await vi.waitFor(() => expect(states).toHaveLength(2));
+  // Long enough for a host to list its voices
+  await letAudioReport();
   // Not awaited where they are used: each settles once its recording is made, which these tests hold back
   const actions: Promise<void>[] = [];
   return {
@@ -162,14 +175,22 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
   };
 }
 
+beforeEach(() => {
+  bridge.sent.length = 0;
+  vi.stubGlobal("Audio", FakeAudio);
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("a page that records in the listener's voice", () => {
   let recordings: PromiseWithResolvers<HostRecording>[] = [];
 
   beforeEach(() => {
     recordings = [];
-    vi.stubGlobal("Audio", FakeAudio);
-    vi.stubGlobal("requestAnimationFrame", () => 0);
-    vi.stubGlobal("cancelAnimationFrame", () => {});
     vi.stubGlobal("narrationHost", {
       listVoices: async () => [createVoice(EMBEDDED_VOICE), createVoice(PICKED_VOICE)],
       getVoice: async () => EMBEDDED_VOICE,
@@ -180,10 +201,6 @@ describe("a page that records in the listener's voice", () => {
         return recording.promise;
       }
     });
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
   });
 
   async function readLastWord() {
@@ -241,5 +258,17 @@ describe("a page that records in the listener's voice", () => {
         start: LAST_WORD_START
       }
     });
+  });
+});
+
+describe("a page with the extension installed", () => {
+  it("stays silent when stopped right after a play", async () => {
+    const page = await openPage();
+    announceExtension();
+    page.press(PanelAction.TOUR);
+    page.press(PanelAction.STOP);
+    await letAudioReport();
+    expect(bridge.sent).not.toContain(NarrationMessage.SPEAK);
+    expect(page.getState()).toBeNull();
   });
 });

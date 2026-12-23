@@ -114,7 +114,6 @@ export function createListenerVoice() {
     load,
     pick,
     getClip,
-    canRecord: (clip: NarrationClip) => findRecordingVoice(clip) !== undefined,
     getVoices: () => voices,
     getPickedVoice: () => pickedVoice
   };

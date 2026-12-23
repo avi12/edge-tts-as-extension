@@ -88,41 +88,46 @@ export function startNarration({ clips }: NarrationData) {
     await engine.stop();
   }
 
-  // Recording in the listener's voice takes a moment, and only the newest request may start playing once
-  // it is back. The check and the play share one turn, so no other request can come between them
-  async function playActiveClip({
+  // Getting ready takes a moment: another engine to silence, or a recording to make in the listener's
+  // voice. Only the newest request may start after it, a stop included. The check and the start share one
+  // turn, so no other request can come between them
+  async function startClip({
     clip,
-    isInListenerVoice,
-    play
-  }: {
+    word,
+    isLive,
+    start
+  }: Pick<SpeakingState, "word"> & {
     clip: NarrationClip;
-    isInListenerVoice: boolean;
-    play: (clip: NarrationClip) => Promise<void>;
+    isLive: boolean;
+    start: (clip: NarrationClip) => Promise<void>;
   }) {
     playRequest += 1;
     const thisPlayRequest = playRequest;
-    const isLive = engine === liveEngine;
-    if (isInListenerVoice) {
-      state = {
-        ...IDLE_STATE,
-        status: PlayerStatus.LOADING,
-        text: clip.text,
-        word: state?.word ?? null,
-        voice: listenerVoice.getPickedVoice()
-      };
-      render();
-      // Not paused: a paused engine reports it, and the card would read as paused instead of loading
-      await engine.stop();
+    const previousEngine = engine;
+    engine = isLive ? liveEngine : recordedEngine;
+    state = {
+      ...IDLE_STATE,
+      status: PlayerStatus.LOADING,
+      text: clip.text,
+      word,
+      voice: listenerVoice.getPickedVoice()
+    };
+    render();
+
+    // The extension's player replaces what it reads, and stopping it first would read as someone stopping it
+    const isReplacedInPlace = isLive && previousEngine === liveEngine;
+    if (!isReplacedInPlace) {
+      await previousEngine.stop();
     }
 
-    const nextClip = isLive ? clip : await listenerVoice.getClip(clip);
+    const readyClip = isLive ? clip : await listenerVoice.getClip(clip);
     const isSuperseded = thisPlayRequest !== playRequest;
     if (isSuperseded) {
       return;
     }
 
-    activeClip = nextClip;
-    await play(nextClip);
+    activeClip = readyClip;
+    await start(readyClip);
   }
 
   async function narrateCard(iCard: number) {
@@ -137,25 +142,18 @@ export function startNarration({ clips }: NarrationData) {
     }
 
     activeCard = card;
-    // The last card's word would light up this one's parts before they are spoken
-    state = null;
+    activeClip = null;
     failure = null;
     isStartingPaused = false;
     presentCard(card);
     // A page narrated by the extension alone has no recording to play, so it always speaks live
     const isLive = liveEngine.isAvailable() || !hasRecording(card.clip);
-    const nextEngine = isLive ? liveEngine : recordedEngine;
-    // Each engine replaces its own clip in place; stopping first would read as the player being stopped
-    const isEngineChanged = nextEngine !== engine;
-    if (isEngineChanged) {
-      await engine.stop();
-      engine = nextEngine;
-    }
-
-    await playActiveClip({
+    await startClip({
       clip: card.clip,
-      isInListenerVoice: !isLive && listenerVoice.canRecord(card.clip),
-      async play(clip) {
+      // Not the last card's word, which would light up this one's parts before they are spoken
+      word: null,
+      isLive,
+      async start(clip) {
         await engine.play(clip);
         const isLookingAhead = isTouring && !isLive;
         const nextCard = isLookingAhead ? cards[iCard + 1] : undefined;
@@ -180,15 +178,16 @@ export function startNarration({ clips }: NarrationData) {
       return;
     }
 
-    const resumeAt = state?.word?.start ?? 0;
+    const word = state?.word ?? null;
     isStartingPaused ||= state?.status === PlayerStatus.PAUSED;
-    await playActiveClip({
+    await startClip({
       clip: activeCard.clip,
-      isInListenerVoice: true,
-      async play(nextClip) {
+      word,
+      isLive: false,
+      async start(nextClip) {
         await recordedEngine.playFrom({
           nextClip,
-          start: resumeAt
+          start: word?.start ?? 0
         });
 
         if (isStartingPaused) {

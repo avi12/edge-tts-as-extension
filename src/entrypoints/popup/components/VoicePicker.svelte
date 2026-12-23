@@ -128,7 +128,7 @@
 
 <ProviderSwitch {isLoading} onpick={switchProvider} {provider} />
 
-<div class="fields">
+<search class="fields">
   <SearchField
     find={query => searchLanguages({ languages, query })}
     getId={option => option.language}
@@ -141,7 +141,7 @@
     {#snippet row(option)}
       <span>{option.name}</span>
       {#if option.nativeName !== option.name}
-        <bdi class="meta">{option.nativeName}</bdi>
+        <bdi class="meta" lang={option.language}>{option.nativeName}</bdi>
       {/if}
       <span class="meta detail">{option.voiceCount} voices</span>
     {/snippet}
@@ -165,7 +165,7 @@
       {/if}
     {/snippet}
   </SearchField>
-</div>
+</search>
 
 <label class="toggle">
   <input
@@ -192,6 +192,11 @@
 
   .meta {
     font-weight: 400;
+  }
+
+  /* The generic monospace font differs by language, and Arabic's comes out stretched */
+  bdi {
+    font-family: var(--font-sans);
   }
 
   .detail {

@@ -141,33 +141,37 @@
 </label>
 
 {#if isOpen}
-  <!-- Pressing the list, its scrollbar included, leaves the focus in the field, or the field would close it -->
-  <div
-    id={listId}
-    class="list"
-    {@attach showList}
-    aria-label={label}
-    onmousedown={e => e.preventDefault()}
-    popover="manual"
-    role="listbox"
-    tabindex="-1"
-  >
-    {#each matches as option (getId(option))}
-      <button
-        id={getOptionId(option)}
-        class="option"
-        aria-selected={getId(option) === pickedId}
-        data-active={option === activeOption}
-        onclick={() => pick(option)}
-        role="option"
-        tabindex="-1"
-        type="button"
-      >
-        {@render row(option)}
-      </button>
-    {:else}
-      <p class="meta">Nothing matches "{query}"</p>
-    {/each}
+  <div class="list" {@attach showList} popover="manual">
+    <!-- Pressing the options, their scrollbar included, leaves the focus in the field, or the field would close them -->
+    <div
+      id={listId}
+      class="options"
+      aria-label={label}
+      onmousedown={e => e.preventDefault()}
+      role="listbox"
+      tabindex="-1"
+    >
+      {#each matches as option (getId(option))}
+        <button
+          id={getOptionId(option)}
+          class="option"
+          aria-selected={getId(option) === pickedId}
+          data-active={option === activeOption}
+          onclick={() => pick(option)}
+          role="option"
+          tabindex="-1"
+          type="button"
+        >
+          {@render row(option)}
+        </button>
+      {/each}
+    </div>
+    <!-- Always there while the list is open, because only a change inside it is announced -->
+    <output class="meta">
+      {#if matches.length === 0}
+        Nothing matches "{query}"
+      {/if}
+    </output>
   </div>
 {/if}
 
@@ -206,14 +210,13 @@
   }
 
   .list {
-    overflow-y: auto;
+    flex-direction: column;
+    overflow: hidden;
     max-height: 260px;
     padding: 0;
     border: 2px solid var(--border-strong);
     background: var(--surface);
     color: var(--fg);
-    scrollbar-color: var(--fg-muted) var(--surface-2);
-    scrollbar-width: thin;
     box-shadow: var(--shadow-lg);
 
     /* As wide as the element around the fields, which names itself --search-fields.
@@ -230,10 +233,23 @@
       position-try-order: most-block-size;
     }
 
-    p {
-      margin: 0;
+    &:popover-open {
+      display: flex;
+    }
+
+    output:not(:empty) {
       padding: var(--s-3);
     }
+  }
+
+  .options {
+    overflow-y: auto;
+    min-height: 0;
+
+    /* Its own, though the list has it too: Chrome smooths text less sharply in a scroller without one */
+    background: var(--surface);
+    scrollbar-color: var(--fg-muted) var(--surface-2);
+    scrollbar-width: thin;
   }
 
   .option {

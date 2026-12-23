@@ -5,3 +5,9 @@ output-template = "{browser}-mv{manifest-version}-dev"
 [ports]
 chrome = 9223
 edge = 9223
+
+# bun run release packs the .crx, and refuses to while this key is missing
+[crx]
+source = ".output/chrome-mv3"
+output-directory = ".output"
+key = "keys/chrome.pem"

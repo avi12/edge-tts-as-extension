@@ -1,12 +1,16 @@
 @import url("@/styles/fonts.css");
 @import url("@/styles/cyberpunk.css");
 
-body {
+body,
+.card {
   display: grid;
   gap: var(--s-3);
+  padding: var(--s-3);
+}
+
+body {
   width: 380px;
   min-height: 0;
-  padding: var(--s-3);
 }
 
 /* Form controls share the HUD chassis: 2px outline on a sunken surface, chamfered by .chamfer-s */
@@ -22,6 +26,20 @@ body {
     box-shadow:
       var(--cyber-active-ring),
       inset 0 0 0 2px var(--primary);
+  }
+}
+
+/* The bare inputs - the speed slider and the language checkbox - wear the same chassis, square */
+input {
+  appearance: none;
+  margin: 0;
+  border: 2px solid var(--border);
+  outline-offset: 2px;
+  background: var(--surface-2);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--border-strong);
   }
 }
 

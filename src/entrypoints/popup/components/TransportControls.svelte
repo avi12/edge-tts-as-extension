@@ -2,6 +2,8 @@
   import type { ControlCommand } from "@/lib/player/message-schemas";
   import { Command, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
 
+  import { ButtonVariant } from "./button-variant";
+
   const {
     status,
     onspeak,
@@ -17,7 +19,9 @@
 
 <menu class="actions">
   {#if status === PlayerStatus.PAUSED}
-    <li><button class="btn" data-variant="primary" onclick={() => oncontrol(Command.RESUME)}>Resume</button></li>
+    <li>
+      <button class="btn" data-variant={ButtonVariant.PRIMARY} onclick={() => oncontrol(Command.RESUME)}>Resume</button>
+    </li>
   {:else if isReading}
     <li>
       <button class="btn" disabled={status === PlayerStatus.LOADING} onclick={() => oncontrol(Command.PAUSE)}>
@@ -25,10 +29,12 @@
       </button>
     </li>
   {:else}
-    <li><button class="btn" data-variant="primary" onclick={onspeak}>Read aloud</button></li>
+    <li><button class="btn" data-variant={ButtonVariant.PRIMARY} onclick={onspeak}>Read aloud</button></li>
   {/if}
   {#if isReading}
-    <li><button class="btn" data-variant="danger" onclick={() => oncontrol(Command.STOP)}>Stop</button></li>
+    <li>
+      <button class="btn" data-variant={ButtonVariant.DANGER} onclick={() => oncontrol(Command.STOP)}>Stop</button>
+    </li>
   {/if}
 </menu>
 
@@ -56,6 +62,12 @@
       color var(--dur-theme) var(--ease-emph),
       box-shadow var(--dur-theme) var(--ease-emph);
 
+    @media (prefers-reduced-motion: no-preference) {
+      &:active:not(:disabled) {
+        translate: 1px 1px;
+      }
+    }
+
     &:disabled {
       opacity: 0.45;
       cursor: default;
@@ -66,20 +78,6 @@
       box-shadow:
         var(--cyber-active-ring),
         inset 0 0 0 2px var(--fg);
-    }
-
-    &:active:not(:disabled) {
-      translate: 1px 1px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .btn {
-      transition: none;
-
-      &:active:not(:disabled) {
-        translate: none;
-      }
     }
   }
 </style>

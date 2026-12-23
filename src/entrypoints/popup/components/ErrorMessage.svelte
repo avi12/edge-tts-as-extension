@@ -10,7 +10,6 @@
   .callout {
     margin: 0;
     padding: var(--s-2) var(--s-3);
-    color: var(--fg);
     font: var(--t-body-s);
     font-family: var(--font-mono);
   }

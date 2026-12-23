@@ -26,9 +26,7 @@ export const popup: PopupState = $state({
 export async function speak() {
   popup.player = await speechMessenger.sendMessage(SpeechMessage.SPEAK, {
     text: popup.text,
-    voice: popup.settings.voice,
-    rate: popup.settings.rate,
-    isMatchingLanguage: popup.settings.isMatchingLanguage
+    ...popup.settings
   });
 }
 

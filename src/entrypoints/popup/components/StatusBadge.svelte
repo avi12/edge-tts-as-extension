@@ -1,4 +1,5 @@
-<script lang="ts" module>
+<script lang="ts">
+  import type { SpeakingState } from "@/lib/player/player-state";
   import { PlayerStatus } from "@/lib/player/player-vocabulary";
 
   // Ours: the player's own statuses said in the popup's words, one label each so a new status cannot slip
@@ -11,10 +12,8 @@
     [PlayerStatus.FINISHED]: "Done",
     [PlayerStatus.ERROR]: "Error"
   };
-</script>
 
-<script lang="ts">
-  const { status }: { status: PlayerStatus } = $props();
+  const { status }: Pick<SpeakingState, "status"> = $props();
 </script>
 
 <output class="chip status" data-active={status === PlayerStatus.PLAYING} data-status={status}>
@@ -30,13 +29,16 @@
       background: currentColor;
     }
 
-    &[data-status="playing"] {
+    &[data-active="true"] {
       color: var(--fg);
 
       &::before {
         background: var(--primary);
         box-shadow: var(--cyber-glow-primary);
-        animation: blink 1000ms steps(2, jump-none) infinite;
+
+        @media (prefers-reduced-motion: no-preference) {
+          animation: blink 1000ms steps(2, jump-none) infinite;
+        }
       }
     }
 
@@ -48,12 +50,6 @@
   @keyframes blink {
     50% {
       opacity: 0.25;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .status[data-status="playing"]::before {
-      animation: none;
     }
   }
 </style>

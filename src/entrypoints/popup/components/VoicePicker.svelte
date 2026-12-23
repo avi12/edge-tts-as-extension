@@ -1,38 +1,39 @@
 <script lang="ts">
-  import VoiceOptions from "@/lib/components/VoiceOptions.svelte";
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { Settings } from "@/lib/settings";
-  import { getVoiceName } from "@/lib/voices/voice-names";
+  import { getVoiceName, groupVoicesByLocale } from "@/lib/voices/voice-names";
 
   const {
     voices,
-    voice,
-    isMatchingLanguage,
+    settings,
     readingVoice,
     onchange
   }: {
     voices: Voice[];
-    voice: string;
-    isMatchingLanguage: boolean;
+    settings: Settings;
     readingVoice: Voice | undefined;
-    onchange: (patch: Partial<Pick<Settings, "voice" | "isMatchingLanguage">>) => void;
+    onchange: (patch: Partial<Settings>) => void;
   } = $props();
 </script>
 
 <label class="field">
   <span class="label">Voice</span>
-  <select class="control chamfer-s" onchange={e => onchange({ voice: e.currentTarget.value })} value={voice}>
-    {#if voices.length > 0}
-      <VoiceOptions {voices} />
+  <select class="control chamfer-s" onchange={e => onchange({ voice: e.currentTarget.value })} value={settings.voice}>
+    {#each groupVoicesByLocale(voices) as group (group.locale)}
+      <optgroup label={group.label}>
+        {#each group.voices as option (option.ShortName)}
+          <option value={option.ShortName}>{getVoiceName(option)} · {option.Gender}</option>
+        {/each}
+      </optgroup>
     {:else}
-      <option value={voice}>Loading voices…</option>
-    {/if}
+      <option value={settings.voice}>Loading voices…</option>
+    {/each}
   </select>
 </label>
 
 <label class="toggle">
   <input
-    checked={isMatchingLanguage}
+    checked={settings.isMatchingLanguage}
     onchange={e => onchange({ isMatchingLanguage: e.currentTarget.checked })}
     type="checkbox"
   />
@@ -41,7 +42,7 @@
 
 {#if readingVoice}
   <p class="meta reading-voice">
-    Reading with <strong data-speaking-voice>{getVoiceName(readingVoice)} · {readingVoice.LocaleName}</strong>
+    Reading with <strong>{getVoiceName(readingVoice)} · {readingVoice.LocaleName}</strong>
   </p>
 {/if}
 
@@ -55,19 +56,14 @@
     display: flex;
     gap: var(--s-2);
     align-items: center;
-    font: var(--t-body-m);
     cursor: pointer;
 
     input {
-      appearance: none;
       display: grid;
       place-content: center;
       width: 18px;
       height: 18px;
-      margin: 0;
-      border: 2px solid var(--border-strong);
-      background: var(--surface-2);
-      cursor: pointer;
+      border-color: var(--border-strong);
 
       &::before {
         content: "";
@@ -85,11 +81,6 @@
         &::before {
           scale: 1;
         }
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--border-strong);
-        outline-offset: 2px;
       }
     }
   }

@@ -11,6 +11,9 @@ import { ensureOffscreen, hasOffscreen } from "./offscreen-document";
 // chosen the first time. Forgotten with the worker, which costs only the locale a page declared - the
 // text's own writing system still speaks for itself
 let readingLocale: string | undefined;
+// Getting ready takes a moment - settings, the voice list, opening the player - and only the newest
+// request may speak after it, a stop included
+let newestRequest = 0;
 
 // Without the voice list there is nothing to switch to, so the picked voice reads
 async function chooseVoiceAndRate({
@@ -42,6 +45,8 @@ export async function speak({ request, source }: { request: SpeakRequest; source
     return IDLE_STATE;
   }
 
+  newestRequest += 1;
+  const thisRequest = newestRequest;
   readingLocale = request.locale;
 
   const savedSettings = await readSettings();
@@ -57,6 +62,11 @@ export async function speak({ request, source }: { request: SpeakRequest; source
     }),
     ensureOffscreen()
   ]);
+  const isSuperseded = thisRequest !== newestRequest;
+  if (isSuperseded) {
+    return control(Command.GET_STATE);
+  }
+
   return speechMessenger.sendMessage(SpeechMessage.PLAYER_SPEAK, {
     ...voiceAndRate,
     text,
@@ -66,6 +76,10 @@ export async function speak({ request, source }: { request: SpeakRequest; source
 
 // Nothing to control while the player is closed, and waking it just to answer would start it silent
 export async function control(command: ControlCommand) {
+  if (command === Command.STOP) {
+    newestRequest += 1;
+  }
+
   const isPlayerOpen = await hasOffscreen();
   return isPlayerOpen ? speechMessenger.sendMessage(SpeechMessage.PLAYER_CONTROL, command) : IDLE_STATE;
 }

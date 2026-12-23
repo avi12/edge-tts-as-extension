@@ -3,7 +3,7 @@
   import type { SpeakingState } from "@/lib/player/player-state";
   import { PlayerStatus } from "@/lib/player/player-vocabulary";
   import { findVoice } from "@/lib/voices/language";
-  import { getVoiceLabel, MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
+  import { getVoiceLabel, MULTILINGUAL_MARKER, searchVoices } from "@/lib/voices/voice-names";
 
   import Icon from "./Icon.svelte";
   import { interest } from "./interest";
@@ -66,10 +66,12 @@
     })
   );
   const pickedVoiceLabel = $derived(pickedVoice ? getVoiceLabel(pickedVoice) : voice);
-  const shownVoices = $derived.by(() => {
-    const query = voiceQuery.trim().toLowerCase();
-    return voices.filter(candidate => getVoiceLabel(candidate).toLowerCase().includes(query));
-  });
+  const shownVoices = $derived(
+    searchVoices({
+      voices,
+      query: voiceQuery
+    })
+  );
 
   // An error has no words to follow, so the subtitle empties rather than freezing mid-sentence
   const subtitleText = $derived(status === PlayerStatus.ERROR ? "" : (reading?.text ?? ""));

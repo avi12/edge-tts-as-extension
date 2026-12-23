@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { Settings } from "@/lib/settings";
-  import { getVoiceName, groupVoicesByLocale } from "@/lib/voices/voice-names";
+  import { getVoiceName } from "@/lib/voices/voice-names";
+  import { getVoiceProvider } from "@/lib/voices/voice-provider";
+
+  import VoiceSearch from "./VoiceSearch.svelte";
 
   const {
     voices,
@@ -16,20 +19,7 @@
   } = $props();
 </script>
 
-<label class="field">
-  <span class="label">Voice</span>
-  <select class="control chamfer-s" onchange={e => onchange({ voice: e.currentTarget.value })} value={settings.voice}>
-    {#each groupVoicesByLocale(voices) as group (group.locale)}
-      <optgroup label={group.label}>
-        {#each group.voices as option (option.ShortName)}
-          <option value={option.ShortName}>{getVoiceName(option)} · {option.Gender}</option>
-        {/each}
-      </optgroup>
-    {:else}
-      <option value={settings.voice}>Loading voices…</option>
-    {/each}
-  </select>
-</label>
+<VoiceSearch onpick={voice => onchange({ voice })} voice={settings.voice} {voices} />
 
 <label class="toggle">
   <input
@@ -42,16 +32,11 @@
 
 {#if readingVoice}
   <p class="meta reading-voice">
-    Reading with <strong>{getVoiceName(readingVoice)} · {readingVoice.LocaleName}</strong>
+    Reading with <strong>{getVoiceName(readingVoice)} · {getVoiceProvider(readingVoice.ShortName)}</strong>
   </p>
 {/if}
 
 <style>
-  select {
-    min-height: 36px;
-    padding: 0 var(--s-3);
-  }
-
   .toggle {
     display: flex;
     gap: var(--s-2);

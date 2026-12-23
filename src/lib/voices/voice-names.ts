@@ -1,9 +1,12 @@
 import type { Voice } from "@/lib/edge-tts/voice-list";
 
+import { getVoiceProvider } from "./voice-provider";
+
 // The shape FriendlyName actually arrives in from the Read Aloud voice list (the Azure REST reference
 // documents the other fields but not this one), measured against the live list:
-// "Microsoft Aria Online (Natural) - English (United States)" -> "Aria"
-const VOICE_NAME_PREFIX = /^Microsoft /;
+// "Microsoft Aria Online (Natural) - English (United States)" -> "Aria". Our own list of Google's voices
+// writes theirs the same way: "Google Orbit"
+const VOICE_NAME_PREFIX = /^(?:Microsoft|Google) /;
 const VOICE_NAME_SUFFIX = / Online.*$/;
 // The service's multilingual voices carry the word in their ShortName, and read text in any language. In a
 // name it is glued on: "EmmaMultilingual"
@@ -18,17 +21,21 @@ export function getVoiceName(voice: Voice) {
 }
 
 export function getVoiceLabel(voice: Voice) {
-  return `${voice.LocaleName} · ${getVoiceName(voice)} · ${voice.Gender}`;
+  return [getVoiceName(voice), getVoiceProvider(voice.ShortName), voice.LocaleName, voice.Gender].join(" · ");
 }
 
-export function groupVoicesByLocale(voices: Voice[]) {
-  const sortedVoices = voices.toSorted((left, right) => left.LocaleName.localeCompare(right.LocaleName));
-  return Map.groupBy(sortedVoices, voice => voice.Locale)
-    .entries()
-    .map(([locale, localeVoices]) => ({
-      locale,
-      label: localeVoices[0]?.LocaleName ?? locale,
-      voices: localeVoices
-    }))
-    .toArray();
+const WORD_GAPS = /[^\p{L}\p{N}]+/u;
+
+function splitWords(text: string) {
+  return text.toLowerCase().split(WORD_GAPS).filter(Boolean);
+}
+
+// The voices whose label or locale has a word starting with each word typed, in any order: "goo male" finds
+// Google's male voices, and only those
+export function searchVoices({ voices, query }: { voices: Voice[]; query: string }) {
+  const typedWords = splitWords(query);
+  return voices.filter(voice => {
+    const voiceWords = splitWords(`${getVoiceLabel(voice)} ${voice.Locale}`);
+    return typedWords.every(typedWord => voiceWords.some(voiceWord => voiceWord.startsWith(typedWord)));
+  });
 }

@@ -5,7 +5,9 @@ import { Command, IDLE_STATE, isReadingStatus, PlayerStatus } from "@/lib/player
 
 import type { NarrationEngine, ReportState } from "./engine";
 
-const EXTENSION_MISSING_MESSAGE = "This card has no recording - install the Edge Read Aloud extension to hear it";
+// Shown only for a card with no recording to play instead
+const EXTENSION_MISSING_MESSAGE =
+  "This card needs the Edge Read Aloud extension - install it, or reload the page if you already have it";
 
 // Speaks through the Edge Read Aloud extension when it is installed, in the voice picked in its popup
 export function createLiveEngine({
@@ -64,33 +66,48 @@ export function createLiveEngine({
   narrationMessenger.onMessage(NarrationMessage.PLAYER_STATE, ({ data }) => followPlayer(data));
   void narrationMessenger.sendMessage(NarrationMessage.IS_EXTENSION_READY).then(markAvailable);
 
+  function reportMissing(text: string) {
+    reportState({
+      ...IDLE_STATE,
+      status: PlayerStatus.ERROR,
+      text,
+      error: EXTENSION_MISSING_MESSAGE
+    });
+  }
+
   async function speakFrom(start: number) {
     if (!clip) {
       return;
     }
 
+    const spokenClip = clip;
     spokenText = clip.text.slice(start);
     spokenOffset = start;
     sentTexts.add(spokenText);
     // What the card asks for: a pinned voice by name, or the language it declared. A card that asks for
     // neither is read by the voice picked in the popup, whatever language that voice speaks
-    await narrationMessenger.sendMessage(NarrationMessage.SPEAK, {
-      text: spokenText,
-      voice: clip.pinnedVoice ?? undefined,
-      locale: clip.declaredLanguage ?? undefined
-    });
+    try {
+      await narrationMessenger.sendMessage(NarrationMessage.SPEAK, {
+        text: spokenText,
+        voice: clip.pinnedVoice ?? undefined,
+        locale: clip.declaredLanguage ?? undefined
+      });
+    } catch {
+      // Updating the extension leaves its old script in open pages, cut off from the new one, and it turns
+      // down everything it is asked - measured in Chrome 156 ("Extension context invalidated")
+      const isStillSpoken = clip === spokenClip;
+      if (isStillSpoken) {
+        clip = null;
+        reportMissing(spokenClip.text);
+      }
+    }
   }
 
   const engine: NarrationEngine = {
     async play(nextClip) {
       // Nothing would ever answer, so the card would wait forever
       if (!isAvailable) {
-        reportState({
-          ...IDLE_STATE,
-          status: PlayerStatus.ERROR,
-          text: nextClip.text,
-          error: EXTENSION_MISSING_MESSAGE
-        });
+        reportMissing(nextClip.text);
         return;
       }
 

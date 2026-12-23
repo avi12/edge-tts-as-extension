@@ -30,16 +30,17 @@ const bridge = vi.hoisted(() => ({
   handlers: new Map<string, () => void>(),
   sent: new Array<string>(),
   // What the extension answers. Anything else is never answered, as on a page without it
-  answers: new Map<string, unknown>()
+  answers: new Map<string, () => unknown>()
 }));
 
 vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
   ...(await importOriginal<typeof narrationBridge>()),
   narrationMessenger: {
     onMessage: (key: string, handler: () => void) => bridge.handlers.set(key, handler),
-    sendMessage(key: string) {
+    async sendMessage(key: string) {
       bridge.sent.push(key);
-      return bridge.answers.has(key) ? Promise.resolve(bridge.answers.get(key)) : new Promise(() => {});
+      const answer = bridge.answers.get(key);
+      return answer ? answer() : new Promise(() => {});
     }
   }
 }));
@@ -274,8 +275,8 @@ describe("a page with the extension installed", () => {
   it("offers its voices when it arrives after the page", async () => {
     const page = await openPage();
     expect(page.getVoices()).toEqual([]);
-    bridge.answers.set(NarrationMessage.LIST_VOICES, [createVoice(EMBEDDED_VOICE)]);
-    bridge.answers.set(NarrationMessage.GET_VOICE, EMBEDDED_VOICE);
+    bridge.answers.set(NarrationMessage.LIST_VOICES, () => [createVoice(EMBEDDED_VOICE)]);
+    bridge.answers.set(NarrationMessage.GET_VOICE, () => EMBEDDED_VOICE);
     announceExtension();
     await letAudioReport();
     expect(page.getVoices()).toEqual([createVoice(EMBEDDED_VOICE)]);
@@ -289,6 +290,35 @@ describe("a page with the extension installed", () => {
     await letAudioReport();
     expect(bridge.sent).not.toContain(NarrationMessage.SPEAK);
     expect(page.getState()).toBeNull();
+  });
+});
+
+describe("a page whose extension was updated under it", () => {
+  beforeEach(() => {
+    bridge.answers.set(NarrationMessage.SPEAK, () => {
+      throw new Error("Extension context invalidated.");
+    });
+  });
+
+  it("plays the card's own recording", async () => {
+    const page = await openPage();
+    announceExtension();
+    page.press(PanelAction.TOUR);
+    await page.waitForStatus(PlayerStatus.PLAYING);
+    expect(page.getState()?.voice).toBe(EMBEDDED_VOICE);
+  });
+
+  it("says what to do about a card with no recording", async () => {
+    const page = await openPage([
+      createClip({
+        text: "First card",
+        audio: ""
+      })
+    ]);
+    announceExtension();
+    page.press(PanelAction.TOUR);
+    await page.waitForStatus(PlayerStatus.ERROR);
+    expect(page.getState()?.error).toContain("reload the page");
   });
 });
 

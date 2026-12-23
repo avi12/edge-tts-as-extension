@@ -15,6 +15,8 @@ Grab the [latest release](https://github.com/avi12/edge-tts-as-extension/release
 - **`.crx`** - drag it onto `chrome://extensions` with developer mode on
 - **`.zip`** - unzip it, then `chrome://extensions` -> *Load unpacked* -> pick the folder
 
+It needs Chrome 123 or later.
+
 Nothing to sign up for and no key to paste: the extension talks to the same endpoint Edge's own Read Aloud
 talks to, with the client token Edge ships. For a Google voice it talks to the server Gemini's page talks to, with
 the key that page ships. A text goes to Google only when a Google voice is picked.

@@ -24,14 +24,15 @@ export function getVoiceLabel(voice: Voice) {
   return [getVoiceName(voice), getVoiceProvider(voice.ShortName), voice.LocaleName, voice.Gender].join(" · ");
 }
 
-// LocaleName is a language with its region behind it, "English (United States)" - or bare, "Catalan"
+// LocaleName is a language with its region behind it, "English (United States)" - or bare, "Catalan". Our own
+// "Any language (UK accent)" is written the same way
 const LANGUAGE_AND_REGION = /^(?<language>.+?)(?: \((?<region>.+)\))?$/;
 
 export function getLanguageName(voice: Voice) {
   return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.language ?? voice.LocaleName;
 }
 
-// The whole LocaleName when it has no region: "Catalan", "Any language"
+// The whole LocaleName when it has no region: "Catalan"
 export function getRegionName(voice: Voice) {
   return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.region ?? voice.LocaleName;
 }

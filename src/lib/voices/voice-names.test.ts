@@ -33,11 +33,13 @@ describe("searchVoices", () => {
       "Emma (Multilingual) · Microsoft · English (United States) · Female",
       "Avri · Microsoft · Hebrew (Israel) · Male"
     ]);
-    expect(findLabels("orbit")).toEqual(["Orbit · Google · Any language · Male"]);
+    expect(findLabels("orbit")).toEqual(["Orbit · Google · Any language (US accent) · Male"]);
   });
 
   it("matches the start of each typed word, in any order", () => {
     expect(findLabels("male goo eng")).toEqual(["Glow · Google · English (United States) · Male"]);
+    expect(findLabels("goo uk")).toEqual(["Capella · Google · Any language (UK accent) · Female"]);
+    expect(findLabels("goo kingdom")).toEqual(["Polaris · Google · English (United Kingdom) · Female"]);
     expect(findLabels("he-IL")).toHaveLength(1);
     expect(findLabels("nobody")).toEqual([]);
   });

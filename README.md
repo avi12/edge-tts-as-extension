@@ -101,7 +101,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
   text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
   voice for text it already speaks. A swap stays with the same company
 - **Google's voices** - ten of the thirteen read any language, and find it out from the text themselves. Polaris,
-  Flare and Glow read English. They are the extension's alone: `narrate` and `build:host` record Microsoft's
+  Flare and Glow read English. Polaris and Capella have a British accent, the others an American one. They are the extension's alone: `narrate` and `build:host` record Microsoft's
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
   also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`
 

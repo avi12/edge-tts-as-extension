@@ -1,6 +1,7 @@
 import { storage } from "wxt/utils/storage";
 
 import { fetchVoices, voicesSchema } from "@/lib/edge-tts/voice-list";
+import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
 import { StorageKey } from "@/lib/storage-key";
 import { z } from "@/lib/zod";
 
@@ -21,7 +22,7 @@ type VoiceCache = z.infer<typeof voiceCacheSchema>;
 // https://developer.chrome.com/docs/extensions/reference/api/storage#property-sync-sync-QUOTA_BYTES
 const voiceCache = storage.defineItem<VoiceCache | null>(StorageKey.VOICES, { fallback: null });
 
-export async function loadVoices() {
+async function loadMicrosoftVoices() {
   const parsed = voiceCacheSchema.safeParse(await voiceCache.getValue());
   const isCacheFresh = parsed.success && Date.now() - parsed.data.fetchedAt < VOICE_CACHE_MS;
   if (isCacheFresh) {
@@ -34,4 +35,8 @@ export async function loadVoices() {
     fetchedAt: Date.now()
   });
   return voices;
+}
+
+export async function loadVoices() {
+  return [...GOOGLE_VOICES, ...(await loadMicrosoftVoices())];
 }

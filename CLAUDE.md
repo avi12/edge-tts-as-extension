@@ -1,5 +1,5 @@
 # What this is
-Microsoft Edge's Read Aloud voices outside Edge, in three programs that share `src/lib/`:
+Microsoft Edge's Read Aloud voices outside Edge, in three programs that share `src/lib/`. The extension also has Google Gemini's:
 
 | Program | Starts at | Runs in |
 | --- | --- | --- |
@@ -13,11 +13,13 @@ Every file's role is in README.md's Layout table - keep it there, not here.
 | To change | Go to |
 | --- | --- |
 | What is sent to or read from Microsoft | `src/lib/edge-tts/` (`constants.ts` for versions and URLs, `ssml.ts`, `protocol.ts`), then `LIVE=1 bun run test` |
+| What is sent to or read from Google | `src/lib/google-tts/` (`client.ts` for field numbers and limits, `google-voices.ts` for the voices, `api-key.ts`), then `LIVE=1 bun run test` |
+| Which service speaks a voice | `src/lib/voices/voice-provider.ts` (told by the voice's name), its settings in `SPEECH_SERVICES` in `src/entrypoints/offscreen/stream-speech.ts` |
 | A message inside the extension | key and signature in `src/lib/player/messages.ts`, schema in `src/lib/player/message-schemas.ts`, handler in `src/entrypoints/background/index.ts` or `src/entrypoints/offscreen/main.ts` |
 | A message between a page and the extension | `src/lib/narration/narration-bridge.ts` - frozen, see Contracts |
 | Statuses, commands | `src/lib/player/player-vocabulary.ts` |
 | A field that several schemas share (voice, locale, rate, seconds) | `src/lib/speech-fields.ts` |
-| Which voice speaks a text | `src/lib/voices/language.ts` (choice), `voice-names.ts` (display) |
+| Which voice speaks a text | `src/lib/voices/language.ts` (choice), `voice-names.ts` (display and search) |
 | A stored setting | `src/lib/settings.ts`, its key in `src/lib/storage-key.ts` |
 | Playback of streamed audio | `src/entrypoints/offscreen/`: `player.ts` (state), `stream-speech.ts` (requests), `audio-buffer.ts` (`MediaSource`) |
 | What happens when a card plays | `src/narration-runtime/start-narration.ts` (controller), `narrated-card.ts` (cues), `engines/` (live or recorded sound) |
@@ -37,6 +39,8 @@ Also:
 - Components in `narration-runtime/ui/` carry no `<style>`: Svelte would put it in the document head, which no shadow root reads. Each root adopts the hand-written `ui/*.css` instead
 - `src/lib/edge-tts/node-socket.ts` is for Node and Bun only (it sets handshake headers), never imported by the extension
 - `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either
+- A text goes to Google only when the listener picked a Google voice: `pickVoice` never swaps between providers
+- Google's key is never committed. `wxt.config.ts` reads it from Gemini's public page at build time, as `import.meta.env.GOOGLE_API_KEY`
 - `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it
 
 # Stack

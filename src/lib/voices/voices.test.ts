@@ -3,6 +3,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";
 
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
+import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
 
 import { loadVoices } from "./voices";
 
@@ -33,7 +34,7 @@ describe("loadVoices", () => {
       voices: [ARIA],
       fetchedAt: Date.now()
     });
-    expect(await loadVoices()).toEqual([ARIA]);
+    expect(await loadVoices()).toEqual([...GOOGLE_VOICES, ARIA]);
     expect(fetchList).not.toHaveBeenCalled();
   });
 
@@ -42,7 +43,7 @@ describe("loadVoices", () => {
       voices: [{ ShortName: ARIA.ShortName }],
       fetchedAt: Date.now()
     });
-    expect(await loadVoices()).toEqual([ARIA]);
+    expect(await loadVoices()).toEqual([...GOOGLE_VOICES, ARIA]);
     expect(fetchList).toHaveBeenCalledOnce();
   });
 
@@ -56,6 +57,7 @@ describe("loadVoices", () => {
       ])
     );
     expect(await loadVoices()).toEqual([
+      ...GOOGLE_VOICES,
       {
         ...ARIA,
         Gender: VoiceGender.UNKNOWN

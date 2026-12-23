@@ -28,7 +28,7 @@ export default defineConfig({
   manifest: {
     // Our store listing copy
     name: "Edge Read Aloud",
-    description: "Read any text aloud with Microsoft Edge's online neural voices",
+    description: "Read any text aloud with the online voices of Microsoft Edge and Google Gemini",
     // Set.prototype.difference and Iterator.prototype.toArray both arrived in Chrome 122, so an older one would
     // install an extension that throws. Hints on the buttons need a newer one still, and are only missing below it
     // https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Set/difference#browser_compatibility

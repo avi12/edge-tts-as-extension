@@ -4,7 +4,7 @@
 
 Microsoft Edge's Read Aloud voices, usable outside Edge: a Chrome extension (built with
 [WXT](https://wxt.dev)) that reads any text aloud in over 300 neural voices, and a `narrate` CLI that bakes that
-narration into a standalone HTML page. How the Edge feature works, and how it was recovered from Edge
+narration into a standalone HTML page. The extension also speaks in the voices of Google Gemini's Listen button. How the Edge feature works, and how it was recovered from Edge
 itself, is written up in [research/README.md](research/README.md) - every constant in the code says which
 document or which Edge file it came from.
 
@@ -16,7 +16,8 @@ Grab the [latest release](https://github.com/avi12/edge-tts-as-extension/release
 - **`.zip`** - unzip it, then `chrome://extensions` -> *Load unpacked* -> pick the folder
 
 Nothing to sign up for and no key to paste: the extension talks to the same endpoint Edge's own Read Aloud
-talks to, with the client token Edge ships.
+talks to, with the client token Edge ships. For a Google voice it talks to the server Gemini's page talks to, with
+the key that page ships. A text goes to Google only when a Google voice is picked.
 
 ## Narrated artifacts
 
@@ -89,20 +90,25 @@ are. Keep the authored page as `page.src.html` and narrate into `page.html`: the
 
 ```sh
 bun install
-bun run build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked
+bun run build          # → .output/chrome-mv3, load it via chrome://extensions → Load unpacked. Needs the network
 bun run dev            # opens a Chrome with the extension and hot swaps every save
 ```
 
-- **Popup** - paste text, pick a voice and speed, press *Read aloud*. *Match the text's language* swaps in a voice
-  that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your voice for text it already speaks
+- **Popup** - paste text, pick a voice and speed, press *Read aloud*. The voice field searches as you type, by
+  name, company, language or gender (`google male`), and tags every voice *Microsoft* or *Google*. *Match the
+  text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
+  voice for text it already speaks. A swap stays with the same company
+- **Google's voices** - ten of the thirteen read any language, and find it out from the text themselves. Polaris,
+  Flare and Glow read English. They are the extension's alone: `narrate` and `build:host` record Microsoft's
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
-  also `pause`, `resume`, `stop`, `get-state`
+  also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
 | `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voice list, chunking |
+| `src/lib/google-tts/` | The same for Gemini's Listen: voice list, protobuf messages, the channel that carries them, streaming client |
 | `src/lib/narration/narration.ts` | Narration contract, `[[cue]]` parser and timing |
 | `src/cli/narrate.ts` | The `narrate` CLI: pre-renders and embeds page narration |
 | `src/cli/narrate/` | Its parts: card reader, voice choice, clip export, embedding |
@@ -113,7 +119,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | `src/entrypoints/narration-live.content.ts` | Runs that runtime, live only, on pages the CLI never narrated |
 | `src/lib/player/messages.ts` | The extension's message bus: one `@webext-core/messaging` protocol map, keyed by an enum |
 | `src/lib/player/` | What travels on that bus: commands, statuses, player state and their zod schemas |
-| `src/lib/voices/` | The cached voice list, the names voices are shown by, and which voice speaks a text's language |
+| `src/lib/voices/` | The cached voice list, whose each voice is, the search and names they are shown by, and which voice speaks a text's language |
 | `src/lib/narration/narration-bridge.ts` | The page's message bus: custom events between a narrated page and the bridge |
 | `src/entrypoints/background/` | Header-rewrite rule, message routing, offscreen document |
 | `src/entrypoints/offscreen/` | Player: streams audio into a `MediaSource`, tracks the spoken word |
@@ -123,7 +129,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 
 ```sh
 bun run test           # unit tests
-LIVE=1 bun run test    # also hits the real service
+LIVE=1 bun run test    # also hits the real services
 bun run check          # type check, lint, tests, dead code
 ```
 
@@ -133,6 +139,10 @@ This uses an undocumented Microsoft endpoint by impersonating Edge. It can break
 changes the checks, and it may conflict with their terms of use - use it on your own text, at your own
 risk. If it stops working, re-run `research/probe.mjs` and compare against the current Edge build with
 `research/unpak.mjs`; the research notes say what each check was last measured to be.
+
+The same goes for Google's voices, which come from a private Google server. Its key is not in this repository:
+`bun run build` reads the current one from Gemini's public page, so if it ever changes, the extension needs a new
+build. `research/gemini.md` and `bun research/gemini-probe.mjs` are the ones to check there.
 
 ## Credits and license
 

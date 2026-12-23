@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
+import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
 
 import { detectLanguage, findVoice, getLanguage, pickVoice } from "./language";
 
@@ -125,6 +126,41 @@ describe("pickVoice", () => {
       pickVoice({
         voices,
         locale: "not a locale",
+        preferredVoice: "en-US-AriaNeural"
+      })
+    ).toBe("en-US-AriaNeural");
+  });
+
+  it("keeps a Google voice that reads any language, and never swaps between Google and Microsoft", () => {
+    function pick({ locale, preferredVoice }: { locale: string; preferredVoice: string }) {
+      return pickVoice({
+        voices: [...GOOGLE_VOICES, ...voices],
+        locale,
+        preferredVoice
+      });
+    }
+
+    expect(
+      pick({
+        locale: "he",
+        preferredVoice: "google-Orbit"
+      })
+    ).toBe("google-Orbit");
+    expect(
+      pick({
+        locale: "he",
+        preferredVoice: "google-Glow"
+      })
+    ).toBe("google-Dipper");
+    expect(
+      pick({
+        locale: "en",
+        preferredVoice: "he-IL-AvriNeural"
+      })
+    ).toBe("en-US-AriaNeural");
+    expect(
+      pick({
+        locale: "fi",
         preferredVoice: "en-US-AriaNeural"
       })
     ).toBe("en-US-AriaNeural");

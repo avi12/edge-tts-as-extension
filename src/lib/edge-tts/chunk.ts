@@ -4,7 +4,7 @@ const MAX_CHUNK_LENGTH = 3000;
 
 // Ours as well, cut points and taste alike: a sentence end past half the chunk beats the last space.
 // Edge never splits, it truncates at its cap
-const SENTENCE_ENDS = [". ", "! ", "? ", "\n"];
+const SENTENCE_ENDS = [". ", "! ", "? ", "\n", "。", "！", "？"];
 const MIN_SENTENCE_CUT_RATIO = 0.5;
 
 interface TextChunk {

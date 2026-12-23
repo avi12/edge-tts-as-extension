@@ -171,6 +171,14 @@ describe("chunkText", () => {
     }
   });
 
+  it("splits after a Chinese or Japanese full stop, which no space follows", () => {
+    const chunks = chunkText({
+      text: "这是第一个句子。这是第二个句子。",
+      maxLength: HARD_CUT_LENGTH
+    });
+    expect(chunks.map(chunk => chunk.text)).toEqual(["这是第一个句子。", "这是第二个句子。"]);
+  });
+
   it("hard-cuts text without spaces", () => {
     const chunks = chunkText({
       text: "a".repeat(25),

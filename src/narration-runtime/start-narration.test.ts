@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { VoiceGender } from "@/lib/edge-tts/voice-list";
+import { type Voice, VoiceGender } from "@/lib/edge-tts/voice-list";
 import type * as narrationBridge from "@/lib/narration/narration-bridge";
 import { NarrationMessage } from "@/lib/narration/narration-bridge";
 import type { NarrationClip } from "@/lib/narration/narration-clip";
@@ -28,17 +28,18 @@ const RECORDING: HostRecording = {
 
 const bridge = vi.hoisted(() => ({
   handlers: new Map<string, () => void>(),
-  sent: new Array<string>()
+  sent: new Array<string>(),
+  // What the extension answers. Anything else is never answered, as on a page without it
+  answers: new Map<string, unknown>()
 }));
 
 vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
   ...(await importOriginal<typeof narrationBridge>()),
-  // Nothing the page sends is ever answered, as on a page without the extension
   narrationMessenger: {
     onMessage: (key: string, handler: () => void) => bridge.handlers.set(key, handler),
     sendMessage(key: string) {
       bridge.sent.push(key);
-      return new Promise(() => {});
+      return bridge.answers.has(key) ? Promise.resolve(bridge.answers.get(key)) : new Promise(() => {});
     }
   }
 }));
@@ -144,9 +145,11 @@ function createVoice(shortName: string) {
 
 async function openPage(clips = [createClip({ text: "First card" }), createClip({ text: "Other card" })]) {
   const states: (SpeakingState | null)[] = [];
+  let shownVoices: Voice[] = [];
   vi.mocked(createTourPanel).mockReturnValue({
-    render({ state }: { state: SpeakingState | null }) {
+    render({ state, voices }: { state: SpeakingState | null; voices: Voice[] }) {
       states.push(state);
+      shownVoices = voices;
     }
   });
   startNarration({ clips });
@@ -175,12 +178,14 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
     seek: controls.onSeek,
     getState,
     getStatuses,
+    getVoices: () => shownVoices,
     waitForStatus: (status: PlayerStatus) => vi.waitFor(() => expect(getState()?.status).toBe(status))
   };
 }
 
 beforeEach(() => {
   bridge.sent.length = 0;
+  bridge.answers.clear();
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => {});
@@ -266,6 +271,16 @@ describe("a page that records in the listener's voice", () => {
 });
 
 describe("a page with the extension installed", () => {
+  it("offers its voices when it arrives after the page", async () => {
+    const page = await openPage();
+    expect(page.getVoices()).toEqual([]);
+    bridge.answers.set(NarrationMessage.LIST_VOICES, [createVoice(EMBEDDED_VOICE)]);
+    bridge.answers.set(NarrationMessage.GET_VOICE, EMBEDDED_VOICE);
+    announceExtension();
+    await letAudioReport();
+    expect(page.getVoices()).toEqual([createVoice(EMBEDDED_VOICE)]);
+  });
+
   it("stays silent when stopped right after a play", async () => {
     const page = await openPage();
     announceExtension();

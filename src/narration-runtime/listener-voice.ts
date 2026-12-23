@@ -6,8 +6,8 @@ import { findWordTime } from "@/lib/narration/words";
 import { findVoice, getLanguage } from "@/lib/voices/language";
 import { MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
 
-// The voice list and the picked voice, kept by the extension. A page with the extension installed offers
-// them in its panel; a page without it is never answered, so these promises simply never settle
+// The voice list and the picked voice, kept by the extension. Before the extension says it is there, and on
+// a page without it, nothing answers these
 const extensionVoices = {
   listVoices: () => narrationMessenger.sendMessage(NarrationMessage.LIST_VOICES),
   getVoice: () => narrationMessenger.sendMessage(NarrationMessage.GET_VOICE),
@@ -111,6 +111,7 @@ export function createListenerVoice() {
   }
 
   return {
+    isHosted: host !== null,
     load,
     pick,
     getClip,

@@ -8,7 +8,13 @@ import type { NarrationEngine, ReportState } from "./engine";
 const EXTENSION_MISSING_MESSAGE = "This card has no recording - install the Edge Read Aloud extension to hear it";
 
 // Speaks through the Edge Read Aloud extension when it is installed, in the voice picked in its popup
-export function createLiveEngine(reportState: ReportState) {
+export function createLiveEngine({
+  reportState,
+  onAvailable
+}: {
+  reportState: ReportState;
+  onAvailable: () => Promise<void>;
+}) {
   let isAvailable = false;
   let clip: NarrationClip | null = null;
   // The player cannot seek, so a jump re-speaks the text from that word and positions are shifted back
@@ -17,8 +23,9 @@ export function createLiveEngine(reportState: ReportState) {
   // Late states for a card this page already left are not a takeover
   const sentTexts = new Set<string>();
 
-  function markAvailable() {
+  async function markAvailable() {
     isAvailable = true;
+    await onAvailable();
   }
 
   function followPlayer(state: SpeakingState) {

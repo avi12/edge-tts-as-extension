@@ -28,7 +28,14 @@ export function startNarration({ clips }: NarrationData) {
   let playRequest = 0;
 
   const recordedEngine = createRecordedEngine(followEngine);
-  const liveEngine = createLiveEngine(followEngine);
+  const liveEngine = createLiveEngine({
+    reportState: followEngine,
+    async onAvailable() {
+      if (!listenerVoice.isHosted) {
+        await showVoices();
+      }
+    }
+  });
   let engine: NarrationEngine = recordedEngine;
   const listenerVoice = createListenerVoice();
 
@@ -273,11 +280,19 @@ export function startNarration({ clips }: NarrationData) {
     );
   }
 
+  async function showVoices() {
+    try {
+      await listenerVoice.load();
+      render();
+    } catch (error) {
+      console.warn("Narration: no voices to offer", error);
+    }
+  }
+
   render();
 
-  // Settles only where a host or the extension answers, so nothing can wait for it
-  void listenerVoice
-    .load()
-    .then(render)
-    .catch((error: unknown) => console.warn("Narration: no voices to offer", error));
+  if (listenerVoice.isHosted) {
+    // The host is the app's own code and may never answer, so nothing can wait for it
+    void showVoices();
+  }
 }

@@ -44,11 +44,14 @@ export async function streamSpeech({
       signal,
       async onAudio(bytes) {
         try {
+          const appendedAt = await audioBuffer.append(bytes);
+          // A stopped reading's last append still ends, when the player may already be on the next reading
+          signal.throwIfAborted();
           // Only the first append settles where the chunk starts
-          chunkStart.resolve(await audioBuffer.append(bytes));
+          chunkStart.resolve(appendedAt);
           await onAudioAppended();
         } catch {
-          // finish() reports a failed append
+          // finish() reports a failed append, and a stopped reading has nothing to report
         }
       },
       // Boundaries can arrive before this chunk's audio has a place on the timeline

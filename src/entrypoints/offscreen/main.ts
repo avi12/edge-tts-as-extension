@@ -1,9 +1,4 @@
-import {
-  type ControlCommand,
-  controlCommandSchema,
-  playerSpeakRequestSchema,
-  playerVoiceChangeSchema
-} from "@/lib/player/message-schemas";
+import { controlCommandSchema, playerSpeakRequestSchema, playerVoiceChangeSchema } from "@/lib/player/message-schemas";
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import { Command } from "@/lib/player/player-vocabulary";
 
@@ -15,20 +10,12 @@ const player = createPlayer(async state => {
   await speechMessenger.sendMessage(SpeechMessage.PLAYER_STATE, state).catch(ignoreClosedPopup);
 });
 
-async function control(command: ControlCommand) {
-  switch (command) {
-    case Command.PAUSE:
-      player.pause();
-      return;
-    case Command.RESUME:
-      await player.resume();
-      return;
-    case Command.STOP:
-      player.stop();
-      return;
-    case Command.GET_STATE:
-  }
-}
+const commandActions = {
+  [Command.PAUSE]: player.pause,
+  [Command.RESUME]: player.resume,
+  [Command.STOP]: player.stop,
+  [Command.GET_STATE]: player.getState
+};
 
 // Only the background means to send here, but the runtime bus carries a content script's messages to
 // every extension page, this one included - so what arrives is checked like anything else
@@ -47,6 +34,6 @@ speechMessenger.onMessage(SpeechMessage.PLAYER_RESPEAK, ({ data }) => {
 });
 
 speechMessenger.onMessage(SpeechMessage.PLAYER_CONTROL, async ({ data }) => {
-  await control(controlCommandSchema.parse(data));
+  await commandActions[controlCommandSchema.parse(data)]();
   return player.getState();
 });

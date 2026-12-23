@@ -10,6 +10,7 @@ import { PlayerStatus } from "@/lib/player/player-vocabulary";
 import { createTourPanel } from "@/narration-runtime/ui/shadow-hosts";
 import { PanelAction } from "@/narration-runtime/ui/ui-vocabulary";
 
+import { createNarratedCards } from "./narrated-card";
 import { startNarration } from "./start-narration";
 
 const EMBEDDED_VOICE = "en-US-AriaNeural";
@@ -43,14 +44,15 @@ vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
 }));
 vi.mock("@/narration-runtime/ui/shadow-hosts", () => ({ createTourPanel: vi.fn() }));
 vi.mock("./narrated-card", () => ({
-  createNarratedCards: ({ clips }: { clips: NarrationClip[] }) =>
+  createNarratedCards: vi.fn(({ clips }: { clips: NarrationClip[] }) =>
     clips.map((clip, iCard) => ({
       iCard,
       clip,
       overlay: {
         setStatus() {}
       }
-    })),
+    }))
+  ),
   markCues() {},
   presentCard() {},
   releaseCard() {}
@@ -149,8 +151,9 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
   });
   startNarration({ clips });
   const controls = vi.mocked(createTourPanel).mock.lastCall?.[0];
-  if (!controls) {
-    throw new Error("The page made no panel");
+  const cards = vi.mocked(createNarratedCards).mock.lastCall?.[0];
+  if (!controls || !cards) {
+    throw new Error("The page made no panel or no cards");
   }
 
   function getState() {
@@ -167,6 +170,7 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
   const actions: Promise<void>[] = [];
   return {
     press: (action: PanelAction) => actions.push(controls.onAction(action)),
+    playCard: (iCard: number) => actions.push(cards.onPlay(iCard)),
     pickVoice: (voice: string) => actions.push(controls.onVoice(voice)),
     seek: controls.onSeek,
     getState,
@@ -270,5 +274,24 @@ describe("a page with the extension installed", () => {
     await letAudioReport();
     expect(bridge.sent).not.toContain(NarrationMessage.SPEAK);
     expect(page.getState()).toBeNull();
+  });
+});
+
+describe("a page without the extension", () => {
+  it("says why a card with no recording can't speak, and still plays the next one", async () => {
+    const page = await openPage([
+      createClip({
+        text: "First card",
+        audio: ""
+      }),
+      createClip({ text: "Other card" })
+    ]);
+    page.press(PanelAction.TOUR);
+    await page.waitForStatus(PlayerStatus.ERROR);
+    expect(page.getState()?.error).toContain("extension");
+
+    page.playCard(1);
+    await page.waitForStatus(PlayerStatus.PLAYING);
+    expect(page.getState()?.text).toBe("Other card");
   });
 });

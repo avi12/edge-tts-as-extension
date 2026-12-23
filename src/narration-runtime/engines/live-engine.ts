@@ -5,6 +5,8 @@ import { Command, IDLE_STATE, isReadingStatus, PlayerStatus } from "@/lib/player
 
 import type { NarrationEngine, ReportState } from "./engine";
 
+const EXTENSION_MISSING_MESSAGE = "This card has no recording - install the Edge Read Aloud extension to hear it";
+
 // Speaks through the Edge Read Aloud extension when it is installed, in the voice picked in its popup
 export function createLiveEngine(reportState: ReportState) {
   let isAvailable = false;
@@ -74,6 +76,17 @@ export function createLiveEngine(reportState: ReportState) {
 
   const engine: NarrationEngine = {
     async play(nextClip) {
+      // Nothing would ever answer, so the card would wait forever
+      if (!isAvailable) {
+        reportState({
+          ...IDLE_STATE,
+          status: PlayerStatus.ERROR,
+          text: nextClip.text,
+          error: EXTENSION_MISSING_MESSAGE
+        });
+        return;
+      }
+
       clip = nextClip;
       reportState({
         ...IDLE_STATE,

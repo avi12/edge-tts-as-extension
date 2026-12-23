@@ -3,7 +3,8 @@
 Findings from the Gemini web app (`boq-gemini-web-uiserver`, build `tlZZnvZ56jI`) on 2026-12-22.
 The button now sits in the response's "…" menu.
 
-`gemini-probe.mjs` repeats the request from Node, signed out, and saves the audio.
+`gemini-probe.mjs` repeats the request from Node, signed out, and saves the audio. `gemini-channel.mjs`
+holds the channel it talks through, and `gemini-protobuf.mjs` the wire format of the messages.
 
 ## Where the code lives
 

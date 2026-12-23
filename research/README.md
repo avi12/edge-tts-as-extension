@@ -13,6 +13,8 @@ Read Aloud is a hidden component extension, **Microsoft Voices**
 - `strings.mjs` - ASCII + UTF-16 `strings` for `msedge.dll`
 - `edge-microsoft-voices/` - the extracted extension sources (Microsoft copyright, kept for reference only)
 - `probe.mjs` - live probe of the service from Node, used to find which headers are required
+- `gemini.md` - a separate study of Gemini's Listen button, with `gemini-probe.mjs`, `gemini-channel.mjs` and
+  `gemini-protobuf.mjs`
 
 ## The two secrets the extension does not hold
 
@@ -72,15 +74,16 @@ outside gets the same audio back, byte for byte (same text, same voice, the defa
 | 1 | 16,590 bytes |
 | 2, 2.5, 3, 4, 10 | 12,014 bytes - all identical |
 
-So `RATE_RANGE` in `lib/edge-tts/ssml.ts` is the documented range, confirmed against the live
+So `RateRange` in `src/lib/edge-tts/ssml.ts` is the documented range, confirmed against the live
 service - not a slider's taste. How finely the popup's slider cuts that range is the popup's own
 business and lives with the control.
 
 The [output formats](https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#audio-outputs)
 and the [voice list fields](https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#get-a-list-of-voices)
-are documented the same way, so `OutputFormat` and `Voice` spell them as the service does. The list
-is 322 voices, every one `Gender: "Female"` or `"Male"` - a two-value vocabulary today, but it is
-the service's to extend, so the client keeps that field a string.
+are documented the same way, so `OutputFormat` in `src/lib/edge-tts/constants.ts` and `Voice` in
+`src/lib/edge-tts/voice-list.ts` spell them as the service does. The list is over 300 voices, every
+one `Gender: "Female"` or `"Male"` - a two-value vocabulary today, but it is the service's to extend, so
+`VoiceGender` holds all four the Speech SDK documents and the client reads anything else as `Unknown`.
 
 ## What the gateway checks (from `probe.mjs`)
 
@@ -98,13 +101,15 @@ the service's to extend, so the client keeps that field a string.
 The last three rows were re-measured on 2026-10-10, and the first of them corrects what this file
 said before: the gateway reads the credentials from the query string just as happily as from the
 headers, and sending them both ways at once is fine too. What it will not do is let a handshake
-through without them, or with a `User-Agent` that does not say `Edg/`.
+through without them, or with another client's `User-Agent`.
 
 So, compared with the old endpoint:
 
 - **Origin is no longer checked** - a Chrome extension's own origin passes
 - the key and the token may be **headers or query parameters**
-- the `User-Agent` must still say `Edg/`, and it is the only one that has to be a header
+- a `User-Agent`, when one is sent, has to be Edge's full string: a missing one passes, while a shortened one
+  with `Edg/` in it is refused, and so is the `node` that Node's own `WebSocket` sends (measured with raw
+  handshakes on 2026-12-23). It is the only one that has to be a header
 - `Sec-MS-GEC-Version` must parse as `1-<version>`; which version hardly matters (`1-0.0.0.0` passes), but a missing or garbage one is rejected
 - the token is accepted for its own 5 minute window and one window either side, so it has to be recomputed per connection
 

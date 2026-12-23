@@ -5,86 +5,121 @@ import crypto from "node:crypto";
 import fileSystem from "node:fs";
 
 const TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-const SYNTHESIZE_URL = "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1";
-// Retired in Edge 155: it answers 403 to every handshake now
-const BING_SYNTHESIZE_URL = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 const WINDOWS_EPOCH_OFFSET_SECONDS = 11_644_473_600;
 const TOKEN_WINDOW_SECONDS = 300;
 const TICKS_PER_SECOND = 10_000_000n;
 const MILLISECONDS_PER_SECOND = 1000;
+const ONE_WINDOW_MS = TOKEN_WINDOW_SECONDS * MILLISECONDS_PER_SECOND;
 const TIMEOUT_MS = 8000;
 const BINARY_HEADER_LENGTH_BYTES = 2;
+const WORD_BOUNDARY_TYPE = "WordBoundary";
 const GEC_VERSION = "1-155.0.4283.45";
-const OUTPUT_FORMAT = "webm-24khz-16bit-mono-opus";
-const SAMPLE_PROBE = "A";
 const RESULT_COLUMN_WIDTH = 34;
 const DEFAULT_SAMPLE_PATH = "sample.webm";
-const SAMPLE_TEXT = "Hello from the reverse engineered read aloud service.";
-const ONE_WINDOW_MS = TOKEN_WINDOW_SECONDS * MILLISECONDS_PER_SECOND;
+const CONFIG = {
+  context: {
+    synthesis: {
+      audio: {
+        metadataoptions: {
+          sentenceBoundaryEnabled: "false",
+          wordBoundaryEnabled: "true"
+        },
+        outputFormat: "webm-24khz-16bit-mono-opus"
+      }
+    }
+  }
+};
+const SSML =
+  "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='en-US-AriaNeural'>" +
+  "<prosody pitch='+0Hz' rate='+0%' volume='+0%'>Hello from the reverse engineered read aloud service.</prosody>" +
+  "</voice></speak>";
 
-const SUBSCRIPTION_KEY_HEADER = "Ocp-Apim-Subscription-Key";
-const GEC_HEADER = "Sec-MS-GEC";
-const GEC_VERSION_HEADER = "Sec-MS-GEC-Version";
-const USER_AGENT_HEADER = "User-Agent";
+const Endpoint = Object.freeze({
+  CETO: "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1",
+  // Retired in Edge 155: it answers 403 to every handshake now
+  BING: "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1"
+});
+const Header = Object.freeze({
+  SUBSCRIPTION_KEY: "Ocp-Apim-Subscription-Key",
+  GEC: "Sec-MS-GEC",
+  GEC_VERSION: "Sec-MS-GEC-Version",
+  USER_AGENT: "User-Agent",
+  ORIGIN: "Origin"
+});
+const QueryParameter = Object.freeze({
+  CONNECTION_ID: "ConnectionId",
+  TRUSTED_CLIENT_TOKEN: "TrustedClientToken"
+});
+const FrameHeader = Object.freeze({
+  REQUEST_ID: "X-RequestId",
+  TIMESTAMP: "X-Timestamp",
+  CONTENT_TYPE: "Content-Type",
+  PATH: "Path"
+});
+const FramePath = Object.freeze({
+  SPEECH_CONFIG: "speech.config",
+  SSML: "ssml",
+  TURN_END: "turn.end"
+});
+const ContentType = Object.freeze({
+  JSON: "application/json; charset=utf-8",
+  SSML: "application/ssml+xml"
+});
+const Origin = Object.freeze({
+  EDGE: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+  OURS: "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+});
+const UserAgent = Object.freeze({
+  EDGE: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0",
+  CHROME:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+});
 
-const EDGE_ORIGIN = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold";
-const OUR_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-const EDGE_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0";
-const CHROME_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
-
+// What each probe changes from A, which runs on the defaults of probe()
 const PROBES = {
   A: {
     what: "key and token as headers, Edge User-Agent",
-    userAgent: EDGE_USER_AGENT
+    samplePath: process.env.OUT ?? DEFAULT_SAMPLE_PATH
   },
   B: {
-    what: "no Origin, no User-Agent",
-    isUserAgentSent: false
+    what: "no Origin, Node's own User-Agent",
+    userAgent: null
   },
   C: {
     what: "our own extension's Origin",
-    userAgent: EDGE_USER_AGENT,
-    origin: OUR_ORIGIN
+    origin: Origin.OURS
   },
   D: {
     what: "Chrome User-Agent",
-    userAgent: CHROME_USER_AGENT,
-    origin: OUR_ORIGIN
+    userAgent: UserAgent.CHROME,
+    origin: Origin.OURS
   },
   E: {
     what: "no token",
-    userAgent: EDGE_USER_AGENT,
     isGecSent: false
   },
   F: {
     what: "no subscription key",
-    userAgent: EDGE_USER_AGENT,
     isKeySent: false
   },
   G: {
     what: "key and token as query parameters, as the old endpoint took them",
-    userAgent: EDGE_USER_AGENT,
-    origin: EDGE_ORIGIN,
+    origin: Origin.EDGE,
     isSentInQuery: true
   },
   H: {
     what: "token from two windows ago",
-    userAgent: EDGE_USER_AGENT,
     tokenAgeMs: -2 * ONE_WINDOW_MS
   },
   I: {
     what: "token from one window ago",
-    userAgent: EDGE_USER_AGENT,
     tokenAgeMs: -ONE_WINDOW_MS
   },
   J: {
     what: "the retired speech.platform.bing.com endpoint, the way it used to be called",
-    userAgent: EDGE_USER_AGENT,
-    origin: EDGE_ORIGIN,
+    origin: Origin.EDGE,
     isSentInQuery: true,
-    url: BING_SYNTHESIZE_URL
+    url: Endpoint.BING
   }
 };
 
@@ -102,169 +137,126 @@ function createId() {
   return crypto.randomUUID().replaceAll("-", "");
 }
 
-function createUrl({ url, isSentInQuery, isKeySent, isGecSent, gec }) {
-  const parameters = new URLSearchParams({ ConnectionId: createId() });
-  const isKeyInQuery = isSentInQuery && isKeySent;
-  if (isKeyInQuery) {
-    parameters.set("TrustedClientToken", TOKEN);
-    parameters.set(SUBSCRIPTION_KEY_HEADER, TOKEN);
-  }
-
-  const isGecInQuery = isSentInQuery && isGecSent;
-  if (isGecInQuery) {
-    parameters.set(GEC_HEADER, gec);
-    parameters.set(GEC_VERSION_HEADER, GEC_VERSION);
-  }
-
-  return `${url}?${parameters}`;
-}
-
-function createHeaders({ isSentInQuery, isKeySent, isGecSent, isUserAgentSent, userAgent, origin, gec }) {
-  const headers = {};
-  if (origin) {
-    headers.Origin = origin;
-  }
-
-  if (isUserAgentSent) {
-    headers[USER_AGENT_HEADER] = userAgent;
-  }
-
-  if (isSentInQuery) {
-    return headers;
-  }
-
-  if (isKeySent) {
-    headers[SUBSCRIPTION_KEY_HEADER] = TOKEN;
-  }
-
-  if (isGecSent) {
-    headers[GEC_HEADER] = gec;
-    headers[GEC_VERSION_HEADER] = GEC_VERSION;
-  }
-
-  return headers;
-}
-
-function createConfigMessage() {
-  const config = {
-    context: {
-      synthesis: {
-        audio: {
-          metadataoptions: {
-            sentenceBoundaryEnabled: "false",
-            wordBoundaryEnabled: "true"
-          },
-          outputFormat: OUTPUT_FORMAT
-        }
-      }
-    }
+function createCredentials({ isKeySent, isGecSent, tokenAgeMs }) {
+  const key = { [Header.SUBSCRIPTION_KEY]: TOKEN };
+  const gec = {
+    [Header.GEC]: createGec(Date.now() + tokenAgeMs),
+    [Header.GEC_VERSION]: GEC_VERSION
   };
-  return `X-Timestamp:${new Date().toString()}Z\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n${JSON.stringify(config)}`;
+  return {
+    ...(isKeySent && key),
+    ...(isGecSent && gec)
+  };
 }
 
-function createSsmlMessage() {
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='en-US-AriaNeural'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>${SAMPLE_TEXT}</prosody></voice></speak>`;
-  return `X-RequestId:${createId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${new Date().toString()}Z\r\nPath:ssml\r\n\r\n${ssml}`;
+function openSocket({ url, isSentInQuery, userAgent, origin, credentials }) {
+  const query = new URLSearchParams({
+    [QueryParameter.CONNECTION_ID]: createId(),
+    ...(isSentInQuery && {
+      [QueryParameter.TRUSTED_CLIENT_TOKEN]: TOKEN,
+      ...credentials
+    })
+  });
+  const headers = {
+    ...(origin && {
+      [Header.ORIGIN]: origin
+    }),
+    ...(userAgent && {
+      [Header.USER_AGENT]: userAgent
+    }),
+    ...(!isSentInQuery && credentials)
+  };
+  const socket = new WebSocket(`${url}?${query}`, { headers });
+  socket.binaryType = "arraybuffer";
+  return socket;
+}
+
+function sendRequests(socket) {
+  const timestamp = `${FrameHeader.TIMESTAMP}:${new Date().toString()}Z`;
+  const configHeaders = [
+    timestamp,
+    `${FrameHeader.CONTENT_TYPE}:${ContentType.JSON}`,
+    `${FrameHeader.PATH}:${FramePath.SPEECH_CONFIG}`
+  ];
+  const ssmlHeaders = [
+    `${FrameHeader.REQUEST_ID}:${createId()}`,
+    `${FrameHeader.CONTENT_TYPE}:${ContentType.SSML}`,
+    timestamp,
+    `${FrameHeader.PATH}:${FramePath.SSML}`
+  ];
+  socket.send(`${configHeaders.join("\r\n")}\r\n\r\n${JSON.stringify(CONFIG)}`);
+  socket.send(`${ssmlHeaders.join("\r\n")}\r\n\r\n${SSML}`);
 }
 
 function probe({
-  name,
-  what,
-  url = SYNTHESIZE_URL,
+  url = Endpoint.CETO,
   isSentInQuery = false,
   isKeySent = true,
   isGecSent = true,
-  isUserAgentSent = true,
-  userAgent = EDGE_USER_AGENT,
+  userAgent = UserAgent.EDGE,
   origin,
-  tokenAgeMs = 0
+  tokenAgeMs = 0,
+  samplePath
 }) {
-  const gec = createGec(Date.now() + tokenAgeMs);
-  const settings = {
+  const socket = openSocket({
+    url,
     isSentInQuery,
-    isKeySent,
-    isGecSent,
-    isUserAgentSent,
     userAgent,
     origin,
-    gec
-  };
-  const socket = new WebSocket(
-    createUrl({
-      url,
-      ...settings
-    }),
-    { headers: createHeaders(settings) }
-  );
-  socket.binaryType = "arraybuffer";
+    credentials: createCredentials({
+      isKeySent,
+      isGecSent,
+      tokenAgeMs
+    })
+  });
 
   return new Promise(resolve => {
-    let byteCount = 0;
+    let audio = Buffer.alloc(0);
     let wordMessageCount = 0;
-    const audioChunks = [];
-    function report(result) {
-      resolve(`${name} ${result.padEnd(RESULT_COLUMN_WIDTH)} ${what}`);
-    }
-
-    const timeoutId = setTimeout(() => {
-      socket.close();
-      report(`TIMEOUT bytes=${byteCount}`);
-    }, TIMEOUT_MS);
+    const timeoutId = setTimeout(() => finish(`TIMEOUT bytes=${audio.length}`), TIMEOUT_MS);
 
     function finish(result) {
       clearTimeout(timeoutId);
-      report(result);
+      socket.close();
+      resolve(result);
     }
 
     function handleTextMessage(data) {
-      if (data.includes("WordBoundary")) {
+      if (data.includes(WORD_BOUNDARY_TYPE)) {
         wordMessageCount++;
       }
 
-      if (!data.includes("Path:turn.end")) {
+      if (!data.includes(`${FrameHeader.PATH}:${FramePath.TURN_END}`)) {
         return;
       }
 
-      clearTimeout(timeoutId);
-      socket.close();
-
-      const isSampleProbe = name === SAMPLE_PROBE;
-      if (isSampleProbe) {
-        fileSystem.writeFileSync(process.env.OUT ?? DEFAULT_SAMPLE_PATH, Buffer.concat(audioChunks));
+      if (samplePath) {
+        fileSystem.writeFileSync(samplePath, audio);
       }
 
-      report(`OK bytes=${byteCount} wordMsgs=${wordMessageCount}`);
+      finish(`OK bytes=${audio.length} wordMsgs=${wordMessageCount}`);
     }
 
     function handleBinaryMessage(data) {
       const headerLength = new DataView(data).getUint16(0);
-      const audio = Buffer.from(data.slice(BINARY_HEADER_LENGTH_BYTES + headerLength));
-      byteCount += audio.length;
-      audioChunks.push(audio);
+      audio = Buffer.concat([audio, Buffer.from(data, BINARY_HEADER_LENGTH_BYTES + headerLength)]);
     }
 
-    socket.onopen = () => {
-      socket.send(createConfigMessage());
-      socket.send(createSsmlMessage());
-    };
-    socket.onmessage = event => {
-      if (typeof event.data === "string") {
-        handleTextMessage(event.data);
+    socket.onopen = () => sendRequests(socket);
+    socket.onmessage = ({ data }) => {
+      if (typeof data === "string") {
+        handleTextMessage(data);
         return;
       }
 
-      handleBinaryMessage(event.data);
+      handleBinaryMessage(data);
     };
     socket.onerror = () => finish("REFUSED (403 on the handshake)");
-    socket.onclose = event => finish(`CLOSED ${event.code} ${event.reason} bytes=${byteCount}`);
+    socket.onclose = ({ code, reason }) => finish(`CLOSED ${code} ${reason} bytes=${audio.length}`);
   });
 }
 
-for (const [name, options] of Object.entries(PROBES)) {
-  console.log(
-    await probe({
-      name,
-      ...options
-    })
-  );
+for (const [name, { what, ...options }] of Object.entries(PROBES)) {
+  const result = await probe(options);
+  console.log(`${name} ${result.padEnd(RESULT_COLUMN_WIDTH)} ${what}`);
 }

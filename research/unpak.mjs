@@ -4,65 +4,54 @@
 import fileSystem from "node:fs";
 import zlib from "node:zlib";
 
-const COUNT_OFFSET = 8;
-const ENTRIES_OFFSET = 16;
-const ENTRY_SIZE = 8;
-const ID_SIZE = 4;
-const LOGGED_ENTRIES = 3;
-const GZIP_MAGIC = [0x1f, 0x8b];
-const BROTLI_MAGIC = [0x1e, 0x9b];
+const HeaderLayout = Object.freeze({
+  COUNT: 8,
+  SIZE: 16
+});
+const EntryLayout = Object.freeze({
+  OFFSET: 4,
+  SIZE: 8
+});
+const Magic = Object.freeze({
+  GZIP: 0x1f8b,
+  BROTLI: 0x1e9b
+});
 const BROTLI_HEADER_SIZE = 8;
+const LOGGED_ENTRIES = 3;
 
 const [, , inputPath, outputDir] = process.argv;
 const pak = fileSystem.readFileSync(inputPath);
-const count = pak.readUInt32LE(COUNT_OFFSET);
+const count = pak.readUInt32LE(HeaderLayout.COUNT);
 
-function hasMagic({ data, magic }) {
-  return data[0] === magic[0] && data[1] === magic[1];
+function readEntry(i) {
+  const start = HeaderLayout.SIZE + i * EntryLayout.SIZE;
+  return {
+    id: pak.readUInt32LE(start),
+    offset: pak.readUInt32LE(start + EntryLayout.OFFSET)
+  };
 }
 
-function decompress(data) {
-  if (
-    hasMagic({
-      data,
-      magic: GZIP_MAGIC
-    })
-  ) {
-    return zlib.gunzipSync(data);
-  }
-
-  if (
-    hasMagic({
-      data,
-      magic: BROTLI_MAGIC
-    })
-  ) {
-    return zlib.brotliDecompressSync(data.subarray(BROTLI_HEADER_SIZE));
-  }
-
-  return data;
-}
-
+// Data too short to hold a magic number, or that only looks compressed, throws and is kept as it is
 function decompressOrKeep(data) {
   try {
-    return decompress(data);
+    switch (data.readUInt16BE()) {
+      case Magic.GZIP:
+        return zlib.gunzipSync(data);
+      case Magic.BROTLI:
+        return zlib.brotliDecompressSync(data.subarray(BROTLI_HEADER_SIZE));
+      default:
+        return data;
+    }
   } catch {
     return data;
   }
 }
 
-function readEntryOffset(i) {
-  return pak.readUInt32LE(ENTRIES_OFFSET + i * ENTRY_SIZE + ID_SIZE);
-}
-
 fileSystem.mkdirSync(outputDir, { recursive: true });
-let writtenCount = 0;
 for (let i = 0; i < count; i++) {
-  const id = pak.readUInt32LE(ENTRIES_OFFSET + i * ENTRY_SIZE);
-  const offset = readEntryOffset(i);
-  const nextOffset = readEntryOffset(i + 1);
+  const { id, offset } = readEntry(i);
+  const { offset: nextOffset } = readEntry(i + 1);
   fileSystem.writeFileSync(`${outputDir}/${id}`, decompressOrKeep(pak.subarray(offset, nextOffset)));
-  writtenCount++;
 
   const isLogged = i < LOGGED_ENTRIES;
   if (isLogged) {
@@ -70,4 +59,4 @@ for (let i = 0; i < count; i++) {
   }
 }
 
-console.log("written", writtenCount);
+console.log("written", count);

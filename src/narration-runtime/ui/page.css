@@ -2,14 +2,14 @@
 [data-narration-host] {
   all: initial;
   color-scheme: light dark;
-}
 
-:root[data-theme="light"] [data-narration-host] {
-  color-scheme: light;
-}
+  :root[data-theme="light"] & {
+    color-scheme: light;
+  }
 
-:root[data-theme="dark"] [data-narration-host] {
-  color-scheme: dark;
+  :root[data-theme="dark"] & {
+    color-scheme: dark;
+  }
 }
 
 [data-narration-host="overlay"] {
@@ -37,6 +37,5 @@
   --narration-foot: 248px;
 
   padding-block-end: var(--narration-foot);
-  scroll-padding-block-end: var(--narration-foot);
-  scroll-padding-block-start: 16px;
+  scroll-padding-block: 16px var(--narration-foot);
 }

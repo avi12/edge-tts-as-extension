@@ -5,6 +5,10 @@
   transition:
     border-color 160ms var(--narrator-ease),
     box-shadow 160ms var(--narrator-ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .play {
@@ -18,7 +22,8 @@
   display: inline-flex;
 }
 
-.icon-pause {
+:host([data-status="playing"]) .icon-play,
+:host(:not([data-status="playing"])) .icon-pause {
   display: none;
 }
 
@@ -34,21 +39,5 @@
     background: var(--narrator-fill);
     color: var(--narrator-on-fill);
     box-shadow: var(--narrator-glow);
-  }
-}
-
-:host([data-status="playing"]) {
-  .icon-play {
-    display: none;
-  }
-
-  .icon-pause {
-    display: inline-flex;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .frame {
-    transition: none;
   }
 }

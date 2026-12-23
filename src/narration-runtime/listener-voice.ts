@@ -3,7 +3,7 @@ import { NarrationMessage, narrationMessenger } from "@/lib/narration/narration-
 import type { CueTiming, NarrationClip } from "@/lib/narration/narration-clip";
 import { findNarrationHost, type HostRecording } from "@/lib/narration/narration-host";
 import { findWordTime } from "@/lib/narration/words";
-import { findVoice, getLanguage } from "@/lib/voices/language";
+import { findVoice, isFluent } from "@/lib/voices/language";
 import { MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
 
 // The voice list and the picked voice, kept by the extension. Before the extension says it is there, and on
@@ -18,7 +18,10 @@ const extensionVoices = {
 // language, whatever region
 function canReadCard({ clip, voice }: { clip: NarrationClip; voice: Voice }) {
   const isMultilingual = voice.ShortName.includes(MULTILINGUAL_MARKER);
-  const isCardLanguage = getLanguage(voice.Locale) === getLanguage(clip.locale);
+  const isCardLanguage = isFluent({
+    voice,
+    locale: clip.locale
+  });
   return !clip.pinnedVoice && (isMultilingual || isCardLanguage);
 }
 

@@ -1,6 +1,8 @@
 import { LOCALE_SEPARATOR } from "@/lib/edge-tts/constants";
 import type { Voice } from "@/lib/edge-tts/voice-list";
 
+import { getVoiceProvider } from "./voice-provider";
+
 // ISO 639-1 codes, the same ones a voice's Locale starts with
 enum ScriptLanguage {
   JAPANESE = "ja",
@@ -32,6 +34,10 @@ const SCRIPT_LANGUAGES = [
   [/\p{Script=Armenian}/gu, ScriptLanguage.ARMENIAN],
   [/\p{Script=Georgian}/gu, ScriptLanguage.GEORGIAN]
 ] as const;
+
+// What ISO 639-2 calls "multiple languages": the locale of a voice that reads whichever the text is in
+// https://www.loc.gov/standards/iso639-2/php/code_list.php
+export const ANY_LANGUAGE = "mul";
 
 const LATIN_LETTER = /\p{Script=Latin}/gu;
 // BCP 47 puts a 2 to 3 letter language first and gives each later subtag 2 to 8 characters (section 2.1) -
@@ -77,8 +83,14 @@ export function findVoice({ voices, shortName }: { voices: Voice[]; shortName: s
   return voices.find(voice => voice.ShortName === shortName);
 }
 
+export function isFluent({ voice, locale }: { voice: Voice; locale: string }) {
+  const voiceLanguage = getLanguage(voice.Locale);
+  return voiceLanguage === ANY_LANGUAGE || voiceLanguage === getLanguage(locale);
+}
+
 // Keeps the preferred voice when it already speaks the language, otherwise the closest voice that does:
-// the exact locale asked for first, then the preferred voice's gender
+// the exact locale asked for first, then the preferred voice's gender. Always one of the same provider's, so a
+// text never goes to a company the listener did not pick
 export function pickVoice({
   voices,
   locale,
@@ -88,13 +100,18 @@ export function pickVoice({
   locale: string;
   preferredVoice: string;
 }) {
-  const language = getLanguage(locale);
+  const provider = getVoiceProvider(preferredVoice);
   const likelyLocale = getLikelyLocale(locale).toLowerCase();
   const preferred = findVoice({
     voices,
     shortName: preferredVoice
   });
-  const isPreferredFluent = preferred !== undefined && getLanguage(preferred.Locale) === language;
+  const isPreferredFluent =
+    preferred !== undefined &&
+    isFluent({
+      voice: preferred,
+      locale
+    });
   if (isPreferredFluent) {
     return preferredVoice;
   }
@@ -107,7 +124,14 @@ export function pickVoice({
     return voice.Gender === preferred?.Gender;
   }
 
-  const fluentVoices = voices.filter(voice => getLanguage(voice.Locale) === language);
+  const fluentVoices = voices.filter(
+    voice =>
+      getVoiceProvider(voice.ShortName) === provider &&
+      isFluent({
+        voice,
+        locale
+      })
+  );
   const bestVoice =
     fluentVoices.find(voice => isExactLocale(voice) && isSameGender(voice)) ??
     fluentVoices.find(isExactLocale) ??

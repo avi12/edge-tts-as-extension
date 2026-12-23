@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { VoiceGender } from "@/lib/edge-tts/voice-list";
+import type * as narrationBridge from "@/lib/narration/narration-bridge";
+import type { NarrationClip } from "@/lib/narration/narration-clip";
+import type { HostRecording } from "@/lib/narration/narration-host";
+import type { SpeakingState } from "@/lib/player/player-state";
+import { PlayerStatus } from "@/lib/player/player-vocabulary";
+import { createTourPanel } from "@/narration-runtime/ui/shadow-hosts";
+import { PanelAction } from "@/narration-runtime/ui/ui-vocabulary";
+
+import { startNarration } from "./start-narration";
+
+const EMBEDDED_VOICE = "en-US-AriaNeural";
+const PICKED_VOICE = "en-US-EmmaMultilingualNeural";
+const LAST_WORD_START = 6;
+
+vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
+  ...(await importOriginal<typeof narrationBridge>()),
+  // A page without the extension: nothing it sends is ever answered
+  narrationMessenger: {
+    onMessage: vi.fn(),
+    sendMessage: vi.fn(() => new Promise(() => {}))
+  }
+}));
+vi.mock("@/narration-runtime/ui/shadow-hosts", () => ({ createTourPanel: vi.fn() }));
+vi.mock("./narrated-card", () => ({
+  createNarratedCards: ({ clips }: { clips: NarrationClip[] }) =>
+    clips.map((clip, iCard) => ({
+      iCard,
+      clip,
+      overlay: {
+        setStatus() {}
+      }
+    })),
+  markCues() {},
+  presentCard() {},
+  releaseCard() {}
+}));
+
+// Reports a pause and a seek a moment after they happen, and forgets what it had left to report once it
+// loads something else, as a browser's audio element does
+class FakeAudio extends EventTarget {
+  #loads = 0;
+  #isPaused = true;
+  #source = "";
+  #seconds = 0;
+
+  #fireSoon(event: string) {
+    const load = this.#loads;
+    setTimeout(() => {
+      if (load === this.#loads) {
+        this.dispatchEvent(new Event(event));
+      }
+    });
+  }
+
+  get src() {
+    return this.#source;
+  }
+
+  set src(source) {
+    this.#source = source;
+    this.#loads += 1;
+    this.#isPaused = true;
+  }
+
+  get currentTime() {
+    return this.#seconds;
+  }
+
+  set currentTime(seconds) {
+    this.#seconds = seconds;
+    this.#fireSoon("seeked");
+  }
+
+  async play() {
+    this.#isPaused = false;
+    this.#fireSoon("playing");
+  }
+
+  pause() {
+    if (!this.#isPaused) {
+      this.#isPaused = true;
+      this.#fireSoon("pause");
+    }
+  }
+}
+
+function createClip({ text, ...overrides }: Partial<NarrationClip> & Pick<NarrationClip, "text">) {
+  const clip: NarrationClip = {
+    audio: `data:audio/mpeg;base64,${text}`,
+    voice: EMBEDDED_VOICE,
+    locale: "en-US",
+    pinnedVoice: null,
+    declaredLanguage: null,
+    duration: 2,
+    text,
+    words: [
+      [0, 0, 5],
+      [1, LAST_WORD_START, 4]
+    ],
+    cues: [],
+    ...overrides
+  };
+  return clip;
+}
+
+function createVoice(shortName: string) {
+  return {
+    ShortName: shortName,
+    FriendlyName: shortName,
+    Locale: "en-US",
+    LocaleName: "English (United States)",
+    Gender: VoiceGender.FEMALE
+  };
+}
+
+async function openPage(clips = [createClip({ text: "First card" }), createClip({ text: "Other card" })]) {
+  const states: (SpeakingState | null)[] = [];
+  vi.mocked(createTourPanel).mockReturnValue({
+    render({ state }: { state: SpeakingState | null }) {
+      states.push(state);
+    }
+  });
+  startNarration({ clips });
+  const controls = vi.mocked(createTourPanel).mock.lastCall?.[0];
+  if (!controls) {
+    throw new Error("The page made no panel");
+  }
+
+  function getState() {
+    return states.at(-1) ?? null;
+  }
+
+  // The first render is the empty panel, the second has the voices
+  await vi.waitFor(() => expect(states).toHaveLength(2));
+  // Not awaited where they are used: each settles once its recording is made, which these tests hold back
+  const actions: Promise<void>[] = [];
+  return {
+    press: (action: PanelAction) => actions.push(controls.onAction(action)),
+    pickVoice: (voice: string) => actions.push(controls.onVoice(voice)),
+    seek: controls.onSeek,
+    getState,
+    waitForStatus: (status: PlayerStatus) => vi.waitFor(() => expect(getState()?.status).toBe(status))
+  };
+}
+
+describe("a page that records in the listener's voice", () => {
+  let recordings: PromiseWithResolvers<HostRecording>[] = [];
+
+  beforeEach(() => {
+    recordings = [];
+    vi.stubGlobal("Audio", FakeAudio);
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    vi.stubGlobal("narrationHost", {
+      listVoices: async () => [createVoice(EMBEDDED_VOICE), createVoice(PICKED_VOICE)],
+      getVoice: async () => EMBEDDED_VOICE,
+      async setVoice() {},
+      record() {
+        const recording = Promise.withResolvers<HostRecording>();
+        recordings.push(recording);
+        return recording.promise;
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function readLastWord() {
+    const page = await openPage();
+    page.press(PanelAction.TOUR);
+    await page.waitForStatus(PlayerStatus.PLAYING);
+    await page.seek(LAST_WORD_START);
+    await vi.waitFor(() => expect(page.getState()?.word?.start).toBe(LAST_WORD_START));
+    return page;
+  }
+
+  it("starts the next card before its first word, not on the last card's", async () => {
+    const page = await readLastWord();
+    page.pickVoice(PICKED_VOICE);
+    await vi.waitFor(() => expect(recordings).toHaveLength(1));
+    page.press(PanelAction.NEXT);
+    await vi.waitFor(() => expect(recordings).toHaveLength(2));
+    expect(page.getState()).toMatchObject({
+      text: "Other card",
+      word: null
+    });
+  });
+});

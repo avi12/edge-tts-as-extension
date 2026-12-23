@@ -134,6 +134,8 @@ export function startNarration({ clips }: NarrationData) {
     }
 
     activeCard = card;
+    // The last card's word would light up this one's parts before they are spoken
+    state = null;
     failure = null;
     presentCard(card);
     // A page narrated by the extension alone has no recording to play, so it always speaks live

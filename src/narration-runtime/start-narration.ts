@@ -23,6 +23,8 @@ export function startNarration({ clips }: NarrationData) {
   // Outlives the card whose reading failed, so the panel can say why
   let failure: SpeakingState | null = null;
   let isTouring = false;
+  // A voice picked while paused starts paused, however many are picked before one is ready
+  let isStartingPaused = false;
   let playRequest = 0;
 
   const recordedEngine = createRecordedEngine(followEngine);
@@ -101,7 +103,6 @@ export function startNarration({ clips }: NarrationData) {
     const thisPlayRequest = playRequest;
     const isLive = engine === liveEngine;
     if (isInListenerVoice) {
-      await engine.pause();
       state = {
         ...IDLE_STATE,
         status: PlayerStatus.LOADING,
@@ -110,6 +111,8 @@ export function startNarration({ clips }: NarrationData) {
         voice: listenerVoice.getPickedVoice()
       };
       render();
+      // Not paused: a paused engine reports it, and the card would read as paused instead of loading
+      await engine.stop();
     }
 
     const nextClip = isLive ? clip : await listenerVoice.getClip(clip);
@@ -137,6 +140,7 @@ export function startNarration({ clips }: NarrationData) {
     // The last card's word would light up this one's parts before they are spoken
     state = null;
     failure = null;
+    isStartingPaused = false;
     presentCard(card);
     // A page narrated by the extension alone has no recording to play, so it always speaks live
     const isLive = liveEngine.isAvailable() || !hasRecording(card.clip);
@@ -177,7 +181,7 @@ export function startNarration({ clips }: NarrationData) {
     }
 
     const resumeAt = state?.word?.start ?? 0;
-    const isPaused = state?.status === PlayerStatus.PAUSED;
+    isStartingPaused ||= state?.status === PlayerStatus.PAUSED;
     await playActiveClip({
       clip: activeCard.clip,
       isInListenerVoice: true,
@@ -187,7 +191,8 @@ export function startNarration({ clips }: NarrationData) {
           start: resumeAt
         });
 
-        if (isPaused) {
+        if (isStartingPaused) {
+          isStartingPaused = false;
           await recordedEngine.pause();
         }
       }

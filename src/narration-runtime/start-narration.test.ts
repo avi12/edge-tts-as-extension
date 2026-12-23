@@ -14,6 +14,15 @@ import { startNarration } from "./start-narration";
 const EMBEDDED_VOICE = "en-US-AriaNeural";
 const PICKED_VOICE = "en-US-EmmaMultilingualNeural";
 const LAST_WORD_START = 6;
+const AUDIO_REPORT_MS = 20;
+const RECORDING: HostRecording = {
+  audio: "data:audio/mpeg;base64,recorded",
+  duration: 2,
+  words: [
+    [0, 0, 5],
+    [1, LAST_WORD_START, 4]
+  ]
+};
 
 vi.mock("@/lib/narration/narration-bridge", async importOriginal => ({
   ...(await importOriginal<typeof narrationBridge>()),
@@ -87,6 +96,11 @@ class FakeAudio extends EventTarget {
   }
 }
 
+// Every event the fake audio still has to fire comes before this settles
+async function letAudioReport() {
+  await new Promise(resolve => setTimeout(resolve, AUDIO_REPORT_MS));
+}
+
 function createClip({ text, ...overrides }: Partial<NarrationClip> & Pick<NarrationClip, "text">) {
   const clip: NarrationClip = {
     audio: `data:audio/mpeg;base64,${text}`,
@@ -96,10 +110,7 @@ function createClip({ text, ...overrides }: Partial<NarrationClip> & Pick<Narrat
     declaredLanguage: null,
     duration: 2,
     text,
-    words: [
-      [0, 0, 5],
-      [1, LAST_WORD_START, 4]
-    ],
+    words: RECORDING.words,
     cues: [],
     ...overrides
   };
@@ -133,6 +144,10 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
     return states.at(-1) ?? null;
   }
 
+  function getStatuses() {
+    return states.map(state => state?.status);
+  }
+
   // The first render is the empty panel, the second has the voices
   await vi.waitFor(() => expect(states).toHaveLength(2));
   // Not awaited where they are used: each settles once its recording is made, which these tests hold back
@@ -142,6 +157,7 @@ async function openPage(clips = [createClip({ text: "First card" }), createClip(
     pickVoice: (voice: string) => actions.push(controls.onVoice(voice)),
     seek: controls.onSeek,
     getState,
+    getStatuses,
     waitForStatus: (status: PlayerStatus) => vi.waitFor(() => expect(getState()?.status).toBe(status))
   };
 }
@@ -188,6 +204,42 @@ describe("a page that records in the listener's voice", () => {
     expect(page.getState()).toMatchObject({
       text: "Other card",
       word: null
+    });
+  });
+
+  it("stays on loading while the new voice is recorded, then carries on from the same word", async () => {
+    const page = await readLastWord();
+    const pickedAt = page.getStatuses().length;
+    page.pickVoice(PICKED_VOICE);
+    await vi.waitFor(() => expect(recordings).toHaveLength(1));
+    await letAudioReport();
+    expect(new Set(page.getStatuses().slice(pickedAt))).toEqual(new Set([PlayerStatus.PLAYING, PlayerStatus.LOADING]));
+    expect(page.getState()?.status).toBe(PlayerStatus.LOADING);
+
+    recordings[0]?.resolve(RECORDING);
+    await page.waitForStatus(PlayerStatus.PLAYING);
+    expect(page.getState()).toMatchObject({
+      voice: PICKED_VOICE,
+      word: {
+        start: LAST_WORD_START
+      }
+    });
+  });
+
+  it("stays paused through several picks", async () => {
+    const page = await readLastWord();
+    page.press(PanelAction.PAUSE);
+    await page.waitForStatus(PlayerStatus.PAUSED);
+    page.pickVoice(PICKED_VOICE);
+    await vi.waitFor(() => expect(recordings).toHaveLength(1));
+    page.pickVoice(EMBEDDED_VOICE);
+    await letAudioReport();
+    expect(page.getState()).toMatchObject({
+      status: PlayerStatus.PAUSED,
+      voice: EMBEDDED_VOICE,
+      word: {
+        start: LAST_WORD_START
+      }
     });
   });
 });

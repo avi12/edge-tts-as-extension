@@ -91,6 +91,17 @@ emoji is one.
 A pause belongs to the word after it: the first word of a sentence is timed up to 0.6 s before it is heard.
 That gap stays the same through a text, so the times do not drift.
 
+Not every mark is on the word being said (`src/lib/google-tts/spoken-word.ts` corrects them):
+
+- A quote that opens a sentence is marked itself, not its word: `"Hello" she said.` gives 0-1 and 6-7. In Hebrew
+  a bracket does the same. Inside a sentence, `She said "Hello"` marks Hello
+- After a backtick each mark is one character late: 6-9 for the npm in ``Use `npm run` now``. `*` and `#` do not
+  cause it
+- Some words get no mark, "said" in the first example for one
+- Chinese is marked character by character in places
+- One Thai sentence repeated for more than 26 seconds is marked twice over, the second time from there on. An
+  ordinary Thai text of 36 seconds is not
+
 ## Narrator or synthesizer
 
 | | `beyond-a2a-narrator` | `synthesizer` |

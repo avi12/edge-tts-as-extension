@@ -8,7 +8,7 @@ import { findVoice } from "@/lib/voices/language";
 import { loadVoices } from "@/lib/voices/voices";
 import { z } from "@/lib/zod";
 
-import { installHeaderRule } from "./header-rule";
+import { installHeaderRule, watchClaudeCookies } from "./header-rule";
 import { applySettingsToReading, control, speak } from "./reading";
 import { relayStateToFrame, rememberFrame } from "./reading-frame";
 
@@ -45,11 +45,13 @@ export default defineBackground(async () => {
   speechMessenger.onMessage(SpeechMessage.GET_VOICE, async () => (await readSettings()).voice);
   speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data }) => {
     const voice = voiceNameSchema.parse(data);
-    const knownVoice = findVoice({
-      voices: await loadVoices(),
-      shortName: voice
-    });
-    if (knownVoice) {
+    const isKnownVoice = Boolean(
+      findVoice({
+        voices: await loadVoices(),
+        shortName: voice
+      })
+    );
+    if (isKnownVoice) {
       await saveSettings({
         ...(await readSettings()),
         voice
@@ -78,6 +80,8 @@ export default defineBackground(async () => {
     answer.then(sendResponse, () => sendResponse(IDLE_STATE));
     return true;
   });
+
+  watchClaudeCookies();
 
   // Watched here rather than in the popup, because an external caller's reading answers to the same
   // stored voice, and because the popup is gone by the time a long reading is still going

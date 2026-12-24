@@ -114,7 +114,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | Path | Role |
 | --- | --- |
 | `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voice list, chunking |
-| `src/lib/google-tts/` | The same for Gemini's Listen: voice list, protobuf messages, the channel that carries them, streaming client |
+| `src/lib/google-tts/` | The same for Gemini's Listen: voice list, protobuf messages, the channel that carries them, streaming client, the spoken word behind each mark |
 | `src/lib/narration/narration.ts` | Narration contract, `[[cue]]` parser and timing |
 | `src/cli/narrate.ts` | The `narrate` CLI: pre-renders and embeds page narration |
 | `src/cli/narrate/` | Its parts: card reader, voice choice, clip export, embedding |

@@ -3,6 +3,7 @@ import type { SpeechOptions } from "@/lib/edge-tts/client";
 import { exchangeMessages } from "./channel";
 import { getServerId } from "./google-voices";
 import { decodeMessage, encodeMessage } from "./protobuf";
+import { createSpokenWordFinder } from "./spoken-word";
 
 // Gemini's page asks for the "beyond-a2a-narrator" service instead, which sends no word timings
 // (research/gemini.md)
@@ -88,8 +89,13 @@ function createMessages({ text, voice }: Pick<SpeechOptions, "text" | "voice">) 
 function createWordReader({ text, onWordBoundary }: Pick<SpeechOptions, "text" | "onWordBoundary">) {
   // The positions count whole characters, so an emoji is one where a string's own index counts two
   const characters = Array.from(text);
+  const findSpokenWord = createSpokenWordFinder(text);
   let iWord = 0;
   let time = 0;
+
+  function getIndex(iCharacter: number) {
+    return characters.slice(0, iCharacter).join("").length;
+  }
 
   return (bytes: Uint8Array<ArrayBuffer>) => {
     const timing = decodeMessage(bytes);
@@ -101,9 +107,17 @@ function createWordReader({ text, onWordBoundary }: Pick<SpeechOptions, "text" |
       return;
     }
 
-    if (kind === TimingKind.WORD_END) {
+    if (kind !== TimingKind.WORD_END) {
+      return;
+    }
+
+    const spokenWord = findSpokenWord({
+      start: getIndex(iWord),
+      end: getIndex(iCharacter)
+    });
+    if (spokenWord) {
       onWordBoundary({
-        text: characters.slice(iWord, iCharacter).join(""),
+        text: text.slice(spokenWord.start, spokenWord.end),
         time
       });
     }

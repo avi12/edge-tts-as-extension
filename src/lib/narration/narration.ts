@@ -93,6 +93,15 @@ function roundTime(seconds: number) {
   return Math.round(seconds * TIMING_PRECISION) / TIMING_PRECISION;
 }
 
+// For a service that sends no word marks: each word is placed by how far into the text it starts, as if
+// every letter took the same time. Close enough for a cue to fire in its place, never for highlighting
+export function estimateWordBoundaries({ text, duration }: { text: string; duration: number }) {
+  return [...text.matchAll(/\S+/g)].map(({ 0: word, index }) => ({
+    text: word,
+    time: (duration * index) / text.length
+  }));
+}
+
 export function timeNarration({
   text,
   cues,

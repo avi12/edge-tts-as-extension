@@ -21,6 +21,7 @@
     "check": "bun run compile && bun run lint && bun run test && bun run fallow",
     "postinstall": "wxt prepare",
     "narrate": "bun src/cli/narrate.ts",
+    "sign-in": "bun src/cli/sign-in.ts",
     "build:host": "bun src/cli/build-host.ts",
     "icons": "bun src/cli/render-icons.ts",
     "lint:fix": "avi12-lint --fix"

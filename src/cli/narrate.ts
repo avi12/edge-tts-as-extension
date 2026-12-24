@@ -1,4 +1,5 @@
-// Synthesizes every data-narrate script in an artifact page with Edge's neural voices and embeds the
+// Synthesizes every data-narrate script in an artifact page with Edge's neural voices (or Claude's, once
+// "bun run sign-in claude" has run) and embeds the
 // audio, word timings and the narration runtime, so the page narrates itself in any browser.
 // --export also writes each clip as mp3 + timings JSON (for timing a Manim video to the voice)
 
@@ -6,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
 import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
 import { DEFAULT_RATE, RateRange } from "@/lib/edge-tts/ssml";
 import { fetchVoices } from "@/lib/edge-tts/voice-list";
@@ -13,6 +15,7 @@ import { parseNarrationScript } from "@/lib/narration/narration";
 import { narrationDataSchema } from "@/lib/narration/narration-clip";
 import { recordClip, type RecordedClip } from "@/lib/narration/record-clip";
 import { rateSchema } from "@/lib/speech-fields";
+import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 import { z } from "@/lib/zod";
 
 import { chooseVoice, requireVoice } from "./narrate/choose-voice";
@@ -21,6 +24,7 @@ import { exportClips } from "./narrate/export-clips";
 import { type Card, readCards } from "./narrate/read-cards";
 import { runCli } from "./run-cli";
 import { bundleRuntime } from "./runtime-bundle";
+import { loadClaudeSession } from "./sign-in/claude-session-store";
 
 const USAGE = "Usage: bun run narrate <page.html> [--out <file>] [--voice <name>] [--rate <n>] [--export <dir>]";
 // A flag arrives as text, and out of range is a mistake worth stopping for
@@ -73,7 +77,7 @@ await runCli(async () => {
     throw new Error(`--rate takes a speed multiplier from ${RateRange.MIN} to ${RateRange.MAX}, got "${values.rate}"`);
   }
 
-  const voices = await fetchVoices();
+  const voices = [...CLAUDE_VOICES, ...(await fetchVoices())];
   requireVoice({
     voices,
     shortName: values.voice
@@ -96,14 +100,17 @@ await runCli(async () => {
   const clips: RecordedClip[] = [];
   let totalSeconds = 0;
   for (const [iCard, card] of cards.entries()) {
+    const chosen = chooseVoice({
+      card,
+      voices,
+      defaultVoice: values.voice
+    });
+    const isClaude = getVoiceProvider(chosen.voice.ShortName) === VoiceProvider.CLAUDE;
     const recorded = await recordClip({
       script: card.script,
       rate: parsedRate.data,
-      ...chooseVoice({
-        card,
-        voices,
-        defaultVoice: values.voice
-      })
+      claudeSession: isClaude ? await loadClaudeSession() : undefined,
+      ...chosen
     });
     clips.push(recorded);
     const { duration, voice, cues } = recorded.clip;

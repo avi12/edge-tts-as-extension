@@ -15,10 +15,10 @@ function toSlug(text: string) {
 
 export async function exportClips({ directory, clips }: { directory: string; clips: RecordedClip[] }) {
   await mkdir(directory, { recursive: true });
-  for (const [iClip, { clip, audio }] of clips.entries()) {
+  for (const [iClip, { clip, audio, extension }] of clips.entries()) {
     const { duration, text, words, cues } = clip;
     const file = path.join(directory, `${String(iClip + 1).padStart(2, "0")}-${toSlug(text)}`);
-    await writeFile(`${file}.mp3`, audio);
+    await writeFile(`${file}.${extension}`, audio);
     await writeFile(
       `${file}.json`,
       JSON.stringify(

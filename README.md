@@ -114,6 +114,8 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | Path | Role |
 | --- | --- |
 | `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voice list, chunking |
+| `src/lib/claude-tts/` | The same for Claude's Read aloud, which needs you signed in at claude.ai: the socket client, its messages and five voices, and the WebM wrapper for its Opus audio |
+| `src/cli/sign-in/` | `bun run sign-in claude`: a window for claude.ai's sign-in, and the session kept sealed for `narrate` |
 | `src/lib/google-tts/` | The same for Gemini's Listen: voice list, protobuf messages, the channel that carries them, streaming client, the spoken word behind each mark |
 | `src/lib/narration/narration.ts` | Narration contract, `[[cue]]` parser and timing |
 | `src/cli/narrate.ts` | The `narrate` CLI: pre-renders and embeds page narration |

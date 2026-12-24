@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND, TRUSTED_CLIENT_TOKEN } from "./constants";
+import { TICKS_PER_SECOND, TRUSTED_CLIENT_TOKEN } from "@/lib/edge-tts/constants";
 
 // Seconds from the Unix epoch back to 1601-01-01, where Windows file time starts counting its
 // 100 ns intervals

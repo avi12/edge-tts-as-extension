@@ -1,7 +1,7 @@
 <script generics="Option" lang="ts">
   import type { Snippet } from "svelte";
 
-  import { KeyboardKey } from "./keyboard-key";
+  import { KeyboardKey } from "@/entrypoints/popup/components/keyboard-key";
 
   const {
     label,

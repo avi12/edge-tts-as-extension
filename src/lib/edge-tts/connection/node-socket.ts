@@ -1,4 +1,4 @@
-import { EDGE_USER_AGENT, USER_AGENT_HEADER } from "./constants";
+import { EDGE_USER_AGENT, USER_AGENT_HEADER } from "@/lib/edge-tts/constants";
 
 // Node only: undici's WebSocket takes headers, standing in for the extension's declarativeNetRequest rule
 // headers is undici's own extension - the WHATWG constructor takes protocols and nothing else, so a

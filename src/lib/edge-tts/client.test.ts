@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findVoice } from "@/lib/voices/language";
 
 import { synthesize } from "./client";
-import { openEdgeSocket } from "./node-socket";
+import { openEdgeSocket } from "./connection/node-socket";
 import type { WordBoundary } from "./protocol";
 import { DEFAULT_RATE } from "./ssml";
 import { fetchVoices, VoiceGender } from "./voice-list";

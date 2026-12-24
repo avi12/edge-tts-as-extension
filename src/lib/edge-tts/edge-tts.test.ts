@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { chunkText } from "./chunk";
+import { secMsGec } from "./connection/gec";
 import { TRUSTED_CLIENT_TOKEN } from "./constants";
-import { secMsGec } from "./gec";
 import { parseBinaryFrame, parseTextFrame, parseWordBoundaries } from "./protocol";
 import { buildSsml, DEFAULT_RATE, sanitizeText, unescapeXml } from "./ssml";
 

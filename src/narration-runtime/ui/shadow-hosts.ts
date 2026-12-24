@@ -6,10 +6,10 @@ import CardOverlay from "./CardOverlay.svelte";
 import TourPanel from "./TourPanel.svelte";
 import { type PanelAction, UiAttribute } from "./ui-vocabulary";
 
-import overlayCss from "./overlay.css?raw";
-import pageCss from "./page.css?raw";
-import panelCss from "./panel.css?raw";
-import themeCss from "./theme.css?raw";
+import overlayCss from "./styles/overlay.css?raw";
+import pageCss from "./styles/page.css?raw";
+import panelCss from "./styles/panel.css?raw";
+import themeCss from "./styles/theme.css?raw";
 
 // An open root stays reachable through Element.shadowRoot, so a page's own script can find the panel;
 // either mode keeps the page's CSS out

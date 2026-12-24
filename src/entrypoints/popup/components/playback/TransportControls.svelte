@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { ButtonVariant } from "@/entrypoints/popup/components/button-variant";
   import type { ControlCommand } from "@/lib/player/message-schemas";
   import { Command, isReadingStatus, PlayerStatus } from "@/lib/player/player-vocabulary";
-
-  import { ButtonVariant } from "./button-variant";
 
   const {
     status,

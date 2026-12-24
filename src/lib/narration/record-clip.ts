@@ -1,6 +1,6 @@
 import { synthesize } from "@/lib/edge-tts/client";
 import { MP3_BITS_PER_SECOND, OUTPUT_MIME_TYPES, OutputFormat } from "@/lib/edge-tts/constants";
-import { openEdgeSocket } from "@/lib/edge-tts/node-socket";
+import { openEdgeSocket } from "@/lib/edge-tts/connection/node-socket";
 import type { WordBoundary } from "@/lib/edge-tts/protocol";
 import { DEFAULT_RATE } from "@/lib/edge-tts/ssml";
 import type { Voice } from "@/lib/edge-tts/voice-list";

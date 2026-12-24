@@ -4,13 +4,13 @@
   import { isReadingStatus, ReadingSource } from "@/lib/player/player-vocabulary";
   import { findVoice } from "@/lib/voices/language";
 
-  import ErrorMessage from "./components/ErrorMessage.svelte";
-  import RateControl from "./components/RateControl.svelte";
-  import ReadAlong from "./components/ReadAlong.svelte";
-  import StatusBadge from "./components/StatusBadge.svelte";
+  import ErrorMessage from "./components/playback/ErrorMessage.svelte";
+  import RateControl from "./components/playback/RateControl.svelte";
+  import ReadAlong from "./components/playback/ReadAlong.svelte";
+  import StatusBadge from "./components/playback/StatusBadge.svelte";
+  import TransportControls from "./components/playback/TransportControls.svelte";
   import TextEditor from "./components/TextEditor.svelte";
-  import TransportControls from "./components/TransportControls.svelte";
-  import VoicePicker from "./components/VoicePicker.svelte";
+  import VoicePicker from "./components/voice/VoicePicker.svelte";
   import { control, popup, speak, startPopup, updateSettings, updateText } from "./popup-state.svelte";
 
   // A page's narration drives the same player, so the read-along pane is only for the popup's own

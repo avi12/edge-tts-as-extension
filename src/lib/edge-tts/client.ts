@@ -1,7 +1,7 @@
 import type { PlayerSpeakRequest } from "@/lib/player/message-schemas";
 
+import { secMsGec } from "./connection/gec";
 import { type OutputFormat, SEC_MS_GEC_VERSION, SYNTHESIZE_URL, TRUSTED_CLIENT_TOKEN } from "./constants";
-import { secMsGec } from "./gec";
 import {
   configMessage,
   createId,

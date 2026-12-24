@@ -1,5 +1,6 @@
 import { storage } from "wxt/utils/storage";
 
+import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
 import { fetchVoices, voicesSchema } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
 import { StorageKey } from "@/lib/storage-key";
@@ -38,5 +39,5 @@ async function loadMicrosoftVoices() {
 }
 
 export async function loadVoices() {
-  return [...GOOGLE_VOICES, ...(await loadMicrosoftVoices())];
+  return [...CLAUDE_VOICES, ...GOOGLE_VOICES, ...(await loadMicrosoftVoices())];
 }

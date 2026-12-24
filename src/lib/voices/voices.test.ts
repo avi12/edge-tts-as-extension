@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";
 
+import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
 
@@ -34,7 +35,7 @@ describe("loadVoices", () => {
       voices: [ARIA],
       fetchedAt: Date.now()
     });
-    expect(await loadVoices()).toEqual([...GOOGLE_VOICES, ARIA]);
+    expect(await loadVoices()).toEqual([...CLAUDE_VOICES, ...GOOGLE_VOICES, ARIA]);
     expect(fetchList).not.toHaveBeenCalled();
   });
 
@@ -43,7 +44,7 @@ describe("loadVoices", () => {
       voices: [{ ShortName: ARIA.ShortName }],
       fetchedAt: Date.now()
     });
-    expect(await loadVoices()).toEqual([...GOOGLE_VOICES, ARIA]);
+    expect(await loadVoices()).toEqual([...CLAUDE_VOICES, ...GOOGLE_VOICES, ARIA]);
     expect(fetchList).toHaveBeenCalledOnce();
   });
 
@@ -57,6 +58,7 @@ describe("loadVoices", () => {
       ])
     );
     expect(await loadVoices()).toEqual([
+      ...CLAUDE_VOICES,
       ...GOOGLE_VOICES,
       {
         ...ARIA,

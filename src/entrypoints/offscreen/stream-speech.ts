@@ -1,3 +1,6 @@
+import { synthesizeWithClaude } from "@/lib/claude-tts/client";
+import { MAX_REQUEST_LENGTH as CLAUDE_MAX_REQUEST_LENGTH } from "@/lib/claude-tts/constants";
+import { WEBM_OPUS_MIME_TYPE } from "@/lib/claude-tts/webm-opus";
 import { chunkText } from "@/lib/edge-tts/chunk";
 import { synthesize } from "@/lib/edge-tts/client";
 import { DEFAULT_OUTPUT_FORMAT, OUTPUT_MIME_TYPES, OutputFormat } from "@/lib/edge-tts/constants";
@@ -21,6 +24,12 @@ const SPEECH_SERVICES = {
     synthesize: synthesizeWithGoogle,
     mimeType: OUTPUT_MIME_TYPES[OutputFormat.MP3],
     maxLength: MAX_REQUEST_LENGTH,
+    isRateSpoken: false
+  },
+  [VoiceProvider.CLAUDE]: {
+    synthesize: synthesizeWithClaude,
+    mimeType: WEBM_OPUS_MIME_TYPE,
+    maxLength: CLAUDE_MAX_REQUEST_LENGTH,
     isRateSpoken: false
   }
 };

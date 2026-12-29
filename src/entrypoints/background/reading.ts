@@ -2,8 +2,9 @@ import type { ControlCommand, SpeakRequest } from "@/lib/player/message-schemas"
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import { Command, IDLE_STATE, isReadingStatus, type ReadingSource } from "@/lib/player/player-vocabulary";
 import { readSettings, type Settings } from "@/lib/settings";
-import { detectLanguage, pickVoice } from "@/lib/voices/language";
-import { loadVoices } from "@/lib/voices/voices";
+import { detectLanguage, findVoice, pickVoice } from "@/lib/voices/language";
+import { getVoiceProvider } from "@/lib/voices/voice-provider";
+import { loadProviderVoices } from "@/lib/voices/voices";
 
 import { ensureOffscreen, hasOffscreen } from "./offscreen-document";
 
@@ -27,14 +28,20 @@ async function chooseVoiceAndRate({
 }) {
   const language = (settings.isMatchingLanguage ? detectLanguage(text) : null) ?? locale;
   const isLanguageKnown = language !== undefined;
+  const voices = await loadProviderVoices(getVoiceProvider(settings.voice)).catch(() => []);
+  const voice = isLanguageKnown
+    ? pickVoice({
+        voices,
+        locale: language,
+        preferredVoice: settings.voice
+      })
+    : settings.voice;
   return {
-    voice: isLanguageKnown
-      ? pickVoice({
-          voices: await loadVoices().catch(() => []),
-          locale: language,
-          preferredVoice: settings.voice
-        })
-      : settings.voice,
+    voice,
+    serverVoice: findVoice({
+      voices,
+      shortName: voice
+    })?.ServerId,
     rate: settings.rate
   };
 }

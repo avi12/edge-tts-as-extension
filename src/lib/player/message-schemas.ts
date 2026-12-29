@@ -31,6 +31,8 @@ export type ControlCommand = z.infer<typeof controlCommandSchema>;
 // spoken rather than waiting for the next one
 export const playerVoiceChangeSchema = z.object({
   voice: voiceNameSchema,
+  // The voice list has it, which the player cannot read: an offscreen document has no storage
+  serverVoice: voiceNameSchema.optional(),
   rate: rateSchema
 });
 

@@ -1,7 +1,6 @@
 import type { SpeechOptions } from "@/lib/edge-tts/client";
 
 import { exchangeMessages } from "./channel";
-import { getServerId } from "./google-voices";
 import { decodeMessage, encodeMessage } from "./protobuf";
 import { createSpokenWordFinder } from "./spoken-word";
 
@@ -62,10 +61,11 @@ enum TimingKind {
 }
 const POSITION_CHARACTER_FIELD = 3;
 
-function createMessages({ text, voice }: Pick<SpeechOptions, "text" | "voice">) {
+function createMessages({ text, serverVoice }: Pick<SpeechOptions, "text" | "serverVoice">) {
   const ttsRequest = encodeMessage([
     [TtsRequestField.TEXT, text],
-    [TtsRequestField.VOICE, getServerId(voice)],
+    // Without one the server reads in a voice of its own choosing
+    [TtsRequestField.VOICE, serverVoice],
     [TtsRequestField.AUDIO_ENCODING, AUDIO_ENCODING_MP3],
     [TtsRequestField.TIMING, TIMING_WORDS]
   ]);
@@ -125,7 +125,7 @@ function createWordReader({ text, onWordBoundary }: Pick<SpeechOptions, "text" |
 }
 
 // Streams one request as MP3, always at normal speed: the service ignores a rate
-export async function synthesizeWithGoogle({ text, voice, signal, onAudio, onWordBoundary }: SpeechOptions) {
+export async function synthesizeWithGoogle({ text, serverVoice, signal, onAudio, onWordBoundary }: SpeechOptions) {
   const connection = new AbortController();
   const timeoutId = setTimeout(
     () => connection.abort(new Error("Google's speech service didn't answer")),
@@ -135,7 +135,7 @@ export async function synthesizeWithGoogle({ text, voice, signal, onAudio, onWor
     apiKey: import.meta.env.GOOGLE_API_KEY,
     messages: createMessages({
       text,
-      voice
+      serverVoice
     }),
     signal: signal ? AbortSignal.any([signal, connection.signal]) : connection.signal
   });

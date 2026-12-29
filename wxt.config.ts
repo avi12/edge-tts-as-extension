@@ -3,6 +3,7 @@ import { defineConfig } from "wxt";
 
 import { CLAUDE_HOST } from "./src/lib/claude-tts/constants";
 import { fetchApiKey } from "./src/lib/google-tts/api-key";
+import { GEMINI_HOST } from "./src/lib/google-tts/gemini-page";
 
 // WXT asks for the Vite config once per bundle, and one read serves them all
 let googleApiKey: Promise<string> | undefined;
@@ -34,14 +35,14 @@ export default defineConfig({
     // one would show it without any. Hints on the buttons need a newer one still, and are only missing below it
     // https://developer.mozilla.org/docs/Web/CSS/color_value/light-dark#browser_compatibility
     minimum_chrome_version: "123",
-    // One permission per thing the extension actually does: rewrite the handshake's headers, read claude.ai's cookies to send with its socket, keep an
-    // audio element alive outside the service worker, remember settings. The WithHostAccess variant
+    // One permission per thing the extension actually does: rewrite the handshake's headers, read claude.ai's cookies to
+    // send with its socket and see whether Gemini is signed in, keep an audio element alive outside the service worker, remember settings. The WithHostAccess variant
     // shows no install-time warning, but "you must request host permissions before you can perform any
     // action on a host" - which is what the list below grants
     // https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#permissions
     permissions: ["cookies", "declarativeNetRequestWithHostAccess", "offscreen", "storage"],
-    // Microsoft's two hosts, from research/README.md. Google's needs no permission: it lets any origin in
-    // (research/gemini.md). The voice list stayed on bing, while
+    // Microsoft's two hosts, from research/README.md. Google's speech needs no permission: it lets
+    // any origin in. Its voice list does, to be asked for with the browser's own Gemini session (research/gemini.md). The voice list stayed on bing, while
     // Edge 155 moved synthesis onto the CETO gateway. A match pattern's scheme is matched literally, and
     // Chrome's own doc lists only http, https and file - so the wss entry is ours, spelled out next to
     // the https one for the same host rather than assumed to be covered by it
@@ -52,6 +53,7 @@ export default defineConfig({
       "https://speech.platform.bing.com/*",
       "https://api.msedgeservices.com/*",
       "wss://api.msedgeservices.com/*",
+      `https://${GEMINI_HOST}/*`,
       `https://${CLAUDE_HOST}/*`,
       `wss://${CLAUDE_HOST}/*`
     ]

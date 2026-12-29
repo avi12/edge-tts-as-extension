@@ -103,9 +103,10 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
   `עבר`), and a voice by name, company, language or gender (`google male`), wherever it is. *Match the
   text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
   voice for text it already speaks. A swap stays with the same company
-- **Google's voices** - ten of the thirteen read any language, and find it out from the text themselves. Polaris,
-  Flare and Glow read English. Polaris and Capella have a British accent, the others an American one. They are the
-  extension's alone: `narrate` and `build:host` record Microsoft's
+- **Google's voices** - the ones Google lists to your account, so sign in at gemini.google.com to get them. The list is
+  asked for again once it is a day old, and stays when you sign out. Most read any language, and find it out from the
+  text themselves, and a few read English only. They are the extension's alone: `narrate` and `build:host` don't record
+  them
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
   also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`
 
@@ -127,7 +128,7 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | `src/entrypoints/narration-live.content.ts` | Runs that runtime, live only, on pages the CLI never narrated |
 | `src/lib/player/messages.ts` | The extension's message bus: one `@webext-core/messaging` protocol map, keyed by an enum |
 | `src/lib/player/` | What travels on that bus: commands, statuses, player state and their zod schemas |
-| `src/lib/voices/` | The cached voice list, whose each voice is, the search and names they are shown by, and which voice speaks a text's language |
+| `src/lib/voices/` | The cached voice lists, whose each voice is, the search and names they are shown by, and which voice speaks a text's language |
 | `src/lib/narration/narration-bridge.ts` | The page's message bus: custom events between a narrated page and the bridge |
 | `src/entrypoints/background/` | Header-rewrite rule, message routing, offscreen document |
 | `src/entrypoints/offscreen/` | Player: streams audio into a `MediaSource`, tracks the spoken word |

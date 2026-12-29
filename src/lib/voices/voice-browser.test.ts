@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
-import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
+import { GOOGLE_VOICES } from "@/lib/google-tts/voice-list.fixture";
 
 import { ANY_LANGUAGE } from "./language";
 import { chooseLanguage, chooseVoice, findVoices, listLanguages, searchLanguages } from "./voice-browser";
@@ -50,8 +50,8 @@ describe("listLanguages", () => {
 
   it("counts Google's voices for any language under English too", () => {
     expect(getLanguages(VoiceProvider.GOOGLE).map(({ name, voiceCount }) => [name, voiceCount])).toEqual([
-      ["Any language", 10],
-      ["English", 13]
+      ["Any language", 5],
+      ["English", 7]
     ]);
   });
 
@@ -99,7 +99,7 @@ describe("findVoices", () => {
   });
 
   it("searches every voice once something is typed, the chosen ones first", () => {
-    expect(findNames("male").slice(0, 2)).toEqual(["en-US-GuyNeural", "google-Glow"]);
+    expect(findNames("male").slice(0, 2)).toEqual(["en-US-GuyNeural", "google-Dipper"]);
     expect(findNames("hila")).toEqual(["he-IL-HilaNeural"]);
   });
 });

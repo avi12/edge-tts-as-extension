@@ -52,10 +52,11 @@ export async function updateSettings(patch: Partial<Settings>) {
 }
 
 async function showVoices() {
-  try {
-    popup.voices = await loadVoices();
-  } catch (error) {
-    popup.error = `Couldn't load voices: ${getErrorMessage(error)}`;
+  const { voices, errors } = await loadVoices();
+  popup.voices = voices;
+
+  if (errors.length > 0) {
+    popup.error = `Couldn't load voices: ${errors.join(", ")}`;
   }
 }
 

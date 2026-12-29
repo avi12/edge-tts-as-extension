@@ -13,7 +13,7 @@ Every file's role is in README.md's Layout table - keep it there, not here.
 | To change | Go to |
 | --- | --- |
 | What is sent to or read from Microsoft | `src/lib/edge-tts/` (`constants.ts` for versions and URLs, `ssml.ts`, `protocol.ts`), then `LIVE=1 bun run test` |
-| What is sent to or read from Google | `src/lib/google-tts/` (`client.ts` for field numbers and limits, `google-voices.ts` for the voices, `api-key.ts`), then `LIVE=1 bun run test` |
+| What is sent to or read from Google | `src/lib/google-tts/` (`client.ts` for field numbers and limits, `voice-list.ts` for the voices, `gemini-page.ts` for what its page holds), then `LIVE=1 bun run test` |
 | What is sent to or read from Claude | `src/lib/claude-tts/` (`constants.ts` for the socket and its parameters, `client.ts`, `session.ts` for the signed-in check, `webm-opus.ts`), then try it in a browser signed in to claude.ai (`research/claude.md`) |
 | Which service speaks a voice | `src/lib/voices/voice-provider.ts` (told by the voice's name), its settings in `SPEECH_SERVICES` in `src/entrypoints/offscreen/stream-speech.ts` |
 | A message inside the extension | key and signature in `src/lib/player/messages.ts`, schema in `src/lib/player/message-schemas.ts`, handler in `src/entrypoints/background/index.ts` or `src/entrypoints/offscreen/main.ts` |
@@ -44,6 +44,7 @@ Also:
 - `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either
 - A text goes to Google only when the listener picked a Google voice, or the page or extension it comes from named one: `pickVoice` never swaps between providers
 - A Claude voice needs the listener signed in at claude.ai: its cookies reach the socket only through a session rule (`background/header-rule.ts`), never stored, logged or sent anywhere else
+- No voice of Google's is written in the code: the list is what Gemini sends a signed-in browser, cached for a day (`src/lib/voices/voices.ts`)
 - Google's key is never committed. `wxt.config.ts` reads it from Gemini's public page at build time, as `import.meta.env.GOOGLE_API_KEY`
 - `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it
 

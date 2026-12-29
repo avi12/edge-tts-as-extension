@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
+  import { GEMINI_APP_URL } from "@/lib/google-tts/gemini-page";
   import type { Settings } from "@/lib/settings";
   import { ANY_LANGUAGE, findVoice, getLanguage, isFluent } from "@/lib/voices/language";
   import {
@@ -12,7 +13,7 @@
     type VoiceFilter
   } from "@/lib/voices/voice-browser";
   import { getRegionName, getVoiceName } from "@/lib/voices/voice-names";
-  import { getVoiceProvider, type VoiceProvider } from "@/lib/voices/voice-provider";
+  import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 
   import ProviderSwitch from "./ProviderSwitch.svelte";
   import SearchField from "./SearchField.svelte";
@@ -34,6 +35,7 @@
   // Kept apart from the voice, because a voice for any language does not say which one it was picked for
   let wantedLanguage = $state<string | null>(null);
   let recentVoices: string[] = [];
+  let isGoogleAsked = $state(false);
 
   const isLoading = $derived(voices.length === 0);
   const pickedVoice = $derived(
@@ -43,6 +45,10 @@
     })
   );
   const provider = $derived(getVoiceProvider(settings.voice));
+  // Google lists its voices to a signed-in account only
+  const isGoogleListed = $derived(voices.some(voice => getVoiceProvider(voice.ShortName) === VoiceProvider.GOOGLE));
+  const isGoogleWanted = $derived(isGoogleAsked || provider === VoiceProvider.GOOGLE);
+  const isGoogleSignInNeeded = $derived(isGoogleWanted && !isGoogleListed && !isLoading);
   const languages = $derived(
     listLanguages({
       voices,
@@ -93,6 +99,7 @@
   }
 
   function switchProvider(nextProvider: VoiceProvider) {
+    isGoogleAsked = nextProvider === VoiceProvider.GOOGLE;
     wantedLanguage ??= language;
     moveTo({
       provider: nextProvider,
@@ -127,6 +134,13 @@
 </script>
 
 <ProviderSwitch {isLoading} onpick={switchProvider} {provider} />
+
+{#if isGoogleSignInNeeded}
+  <p class="meta note">
+    <a href={GEMINI_APP_URL} rel="noreferrer" target="_blank">Sign in to Gemini</a> to get Google's voices, then open
+    this again
+  </p>
+{/if}
 
 <search class="fields">
   <SearchField
@@ -177,7 +191,7 @@
 </label>
 
 {#if readingVoice}
-  <p class="meta reading-voice">
+  <p class="meta note">
     Reading with <strong>{getVoiceName(readingVoice)} · {getVoiceProvider(readingVoice.ShortName)}</strong>
   </p>
 {/if}
@@ -240,7 +254,7 @@
     }
   }
 
-  .reading-voice {
+  .note {
     margin: 0;
     font-size: 12px;
 

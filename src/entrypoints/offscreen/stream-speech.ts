@@ -41,6 +41,7 @@ export async function streamSpeech({
   elAudio,
   text,
   voice,
+  serverVoice,
   rate,
   signal,
   onWord,
@@ -76,6 +77,7 @@ export async function streamSpeech({
     await service.synthesize({
       text: chunk.text,
       voice,
+      serverVoice,
       rate,
       signal,
       async onAudio(bytes) {

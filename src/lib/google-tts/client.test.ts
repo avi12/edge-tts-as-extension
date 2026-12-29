@@ -5,7 +5,6 @@ import type { WordBoundary } from "@/lib/edge-tts/protocol";
 
 import { fetchApiKey } from "./api-key";
 import { MAX_REQUEST_LENGTH, synthesizeWithGoogle } from "./client";
-import { GOOGLE_VOICES } from "./google-voices";
 import { encodeMessage } from "./protobuf";
 
 const TTS_RESPONSE = 28_599_812;
@@ -54,12 +53,13 @@ function respondWith(messages: Uint8Array[]) {
   );
 }
 
-async function speak({ text, voice = "google-Orbit" }: { text: string; voice?: string }) {
+async function speak({ text }: { text: string }) {
   const words: WordBoundary[] = [];
   let audioLength = 0;
   await synthesizeWithGoogle({
     text,
-    voice,
+    voice: "google-Orbit",
+    serverVoice: "orbit",
     rate: 1,
     onAudio(bytes) {
       audioLength += bytes.length;
@@ -141,19 +141,6 @@ describe.skipIf(!process.env.LIVE)("Google's live service", () => {
 
   beforeEach(async () => {
     vi.stubEnv("GOOGLE_API_KEY", await fetchApiKey());
-  });
-
-  it("knows every voice", { timeout: 60_000 }, async () => {
-    const lengths = await Promise.all(
-      GOOGLE_VOICES.map(async ({ ShortName }) => {
-        const { audioLength } = await speak({
-          text: SENTENCES.en,
-          voice: ShortName
-        });
-        return audioLength;
-      })
-    );
-    expect(Math.min(...lengths)).toBeGreaterThan(0);
   });
 
   it.for(Object.entries(SENTENCES))("speaks a whole request of %s", { timeout: 120_000 }, async ([, sentence]) => {

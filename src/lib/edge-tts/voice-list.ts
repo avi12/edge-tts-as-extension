@@ -27,6 +27,8 @@ export enum VoiceGender {
 // https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech#get-a-list-of-voices
 const voiceSchema = z.object({
   ShortName: voiceNameSchema,
+  // Ours: what the service itself calls the voice, where that is not its ShortName
+  ServerId: voiceNameSchema.optional(),
   FriendlyName: z.string(),
   Locale: localeSchema,
   LocaleName: z.string(),

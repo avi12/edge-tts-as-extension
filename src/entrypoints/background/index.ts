@@ -5,7 +5,8 @@ import { Command, IDLE_STATE, ReadingSource } from "@/lib/player/player-vocabula
 import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
 import { voiceNameSchema } from "@/lib/speech-fields";
 import { findVoice } from "@/lib/voices/language";
-import { loadVoices } from "@/lib/voices/voices";
+import { getVoiceProvider } from "@/lib/voices/voice-provider";
+import { loadProviderVoices, loadVoices } from "@/lib/voices/voices";
 import { z } from "@/lib/zod";
 
 import { installHeaderRule, watchClaudeCookies } from "./header-rule";
@@ -41,13 +42,13 @@ export default defineBackground(async () => {
   speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) =>
     relayStateToFrame(speakingStateSchema.parse(data))
   );
-  speechMessenger.onMessage(SpeechMessage.LIST_VOICES, loadVoices);
+  speechMessenger.onMessage(SpeechMessage.LIST_VOICES, async () => (await loadVoices()).voices);
   speechMessenger.onMessage(SpeechMessage.GET_VOICE, async () => (await readSettings()).voice);
   speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data }) => {
     const voice = voiceNameSchema.parse(data);
     const isKnownVoice = Boolean(
       findVoice({
-        voices: await loadVoices(),
+        voices: await loadProviderVoices(getVoiceProvider(voice)),
         shortName: voice
       })
     );

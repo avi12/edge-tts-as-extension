@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
-import { GOOGLE_VOICES } from "@/lib/google-tts/google-voices";
+import { GOOGLE_VOICES } from "@/lib/google-tts/voice-list.fixture";
 
 import { detectLanguage, findVoice, getLanguage, pickVoice } from "./language";
 

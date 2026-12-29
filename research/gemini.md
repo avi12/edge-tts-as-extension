@@ -172,6 +172,43 @@ and `E5` give way to another voice there.
 
 No cookie, token or origin was needed. Because any origin is let in, an extension needs no host permission for it.
 
+## Gemini Live's own voice list (2026-12-24)
+
+Reported by the gemini-live-windows session, not read here. The "Select voice" picker of
+`gemini.google.com/glic` makes the same `ehqUIc` call each time it opens, with `fetch`. The answer, in the
+`wrb.fr` row, is `[[voice, ...], [id, "en", opening line]]`, and a voice is
+`[id, "en", name, description, [sample lines], gender, closing line, false, false]`.
+
+- It held 10 voices: Flare, Glow, orbit, eclipse, ursa, orion, vega, capella, dipper, pegasus. Polaris,
+  lyra and nova were absent, though Polaris was listed while it was the voice in use
+- The voice in use came first, and the order of the others changed between openings
+- The Gemini app on a Pixel 10, read off the screen with ids unknown, listed Flare, Koda, Polaris, Glow,
+  Equinox, Horizon, Eris, Mist, Ursa, Axis and Vega, with Koda, Equinox, Horizon, Eris, Mist and Axis marked
+  "New". So the list differs by surface and changes over time
+
+### The language asked for decides the list (2026-12-29)
+
+Found by the Edge Plus session, and `["en"]` and `[]` then run here, each in one signed-in account:
+
+| Argument | Voices |
+| --- | --- |
+| `["en"]`, and by Edge Plus `en-US` | 11: the nine below, with Flare and Glow |
+| `[]`, and by Edge Plus `en-GB`, `he`, `fr`, `de`, `es`, `ja`, `ar`, `hi` | 11: the nine below, with Lyra and Nova |
+
+The nine are Polaris, Capella, Dipper, Eclipse, Orbit, Orion, Pegasus, Ursa and Vega. So the two lists together
+hold the table's thirteen, and a voice that is only in the English one reads only English.
+
+The extension asks for both in one request (`src/lib/google-tts/voice-list.ts`), a POST to
+`/_/BardChatUi/data/batchexecute?rpcids=ehqUIc`:
+
+- `f.req` is `[[["ehqUIc","[\"en\"]",null,"english"],["ehqUIc","[]",null,"every-language"]]]`. The last text is free,
+  and comes back at the end of its answer's row
+- `at` is `SNlM0e` from the HTML of `/app`, which is there for a signed-in account only
+- The page's other parameters (`bl`, `f.sid`, `hl`, `rt`) are not needed. Without `rt` the reply is one JSON array
+  behind `)]}'`
+
+Gemini lists Polaris for every language, but the synthesizer hands its French to another voice (see Voices).
+
 ## Dictation uses the same channel
 
 The microphone button is the reverse direction: the service is `beyond-a2a-recognizer`, and recorded

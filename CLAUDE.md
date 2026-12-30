@@ -1,5 +1,5 @@
 # What this is
-Microsoft Edge's Read Aloud voices outside Edge, in three programs that share `src/lib/`. The extension also has Google Gemini's:
+Microsoft Edge's Read Aloud voices outside Edge, in three programs that share `src/lib/`. The extension also has Google Gemini's, Claude's and ChatGPT's:
 
 | Program | Starts at | Runs in |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Every file's role is in README.md's Layout table - keep it there, not here.
 | What is sent to or read from Microsoft | `src/lib/edge-tts/` (`constants.ts` for versions and URLs, `ssml.ts`, `protocol.ts`), then `LIVE=1 bun run test` |
 | What is sent to or read from Google | `src/lib/google-tts/` (`client.ts` for field numbers and limits, `voice-list.ts` for the voices, `gemini-page.ts` for what its page holds), then `LIVE=1 bun run test` |
 | What is sent to or read from Claude | `src/lib/claude-tts/` (`constants.ts` for the socket and its parameters, `client.ts`, `session.ts` for the signed-in check, `webm-opus.ts`), then try it in a browser signed in to claude.ai (`research/claude.md`) |
+| What is sent to or read from ChatGPT | `src/lib/chatgpt-tts/` (`constants.ts` for the addresses, `session.ts` for the token, `client.ts`, `voice-list.ts`), then try it in a browser signed in to chatgpt.com (`research/chatgpt.md`) |
 | Which service speaks a voice | `src/lib/voices/voice-provider.ts` (told by the voice's name), its settings in `SPEECH_SERVICES` in `src/entrypoints/offscreen/stream-speech.ts` |
 | A message inside the extension | key and signature in `src/lib/player/messages.ts`, schema in `src/lib/player/message-schemas.ts`, handler in `src/entrypoints/background/index.ts` or `src/entrypoints/offscreen/main.ts` |
 | A message between a page and the extension | `src/lib/narration/narration-bridge.ts` - frozen, see Contracts |
@@ -24,6 +25,7 @@ Every file's role is in README.md's Layout table - keep it there, not here.
 | How voices are browsed by company and language | `src/lib/voices/voice-browser.ts`, shown by `popup/components/voice/VoicePicker.svelte` and `narration-runtime/ui/TourPanel.svelte` |
 | A stored setting | `src/lib/settings.ts`, its key in `src/lib/storage-key.ts` |
 | Playback of streamed audio | `src/entrypoints/offscreen/`: `player.ts` (state), `stream-speech.ts` (requests), `audio-buffer.ts` (`MediaSource`) |
+| When a word is highlighted for a service that sends no timings | `src/lib/word-timing/`, run by `offscreen/word-estimator.ts` (`research/word-timing.md`) |
 | What happens when a card plays | `src/narration-runtime/start-narration.ts` (controller), `narrated-card.ts` (cues), `engines/` (live or recorded sound) |
 | How the tour panel or play button looks | `src/narration-runtime/ui/` |
 | What `narrate` finds, picks or embeds | `src/cli/narrate/` |
@@ -44,7 +46,9 @@ Also:
 - `research/edge-microsoft-voices/` is vendored Microsoft source and `src/styles/cyberpunk.css` a vendored copy of `~/.claude/artifact-cyberpunk.css` (re-copy it, never edit tokens here) - never lint, refactor or edit either
 - A text goes to Google only when the listener picked a Google voice, or the page or extension it comes from named one: `pickVoice` never swaps between providers
 - A Claude voice needs the listener signed in at claude.ai: its cookies reach the socket only through a session rule (`background/header-rule.ts`), never stored, logged or sent anywhere else
-- No voice of Google's is written in the code: the list is what Gemini sends a signed-in browser, cached for a day (`src/lib/voices/voices.ts`)
+- No voice is written in the code, not even as a fallback: each list, with its descriptions, is what the company's server sends, cached for a day (`src/lib/voices/voices.ts`). Only where Google has no words for a voice is its accent told by listening to it (`src/lib/google-tts/accent/`)
+- ChatGPT reads in the account's own voice, so another one changes the account. Only a voice the listener picked in the popup may do that: `reading.ts` drops one a page or an extension asks for, and pages are not offered them
+- ChatGPT's access token goes only into the `Authorization` header of the request it was read for, never stored, logged or quoted in an error
 - Google's key is never committed. `wxt.config.ts` reads it from Gemini's public page at build time, as `import.meta.env.GOOGLE_API_KEY`
 - `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it
 

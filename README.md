@@ -4,7 +4,7 @@
 
 Microsoft Edge's Read Aloud voices, usable outside Edge: a Chrome extension (built with
 [WXT](https://wxt.dev)) that reads any text aloud in over 300 neural voices, and a `narrate` CLI that bakes that
-narration into a standalone HTML page. The extension also speaks in the voices of Google Gemini's Listen button. How the Edge feature works, and how it was recovered from Edge
+narration into a standalone HTML page. The extension also speaks in the voices of Google Gemini, Claude and ChatGPT. How the Edge feature works, and how it was recovered from Edge
 itself, is written up in [research/README.md](research/README.md) - every constant in the code says which
 document or which Edge file it came from.
 
@@ -97,16 +97,21 @@ bun run build          # → .output/chrome-mv3, load it via chrome://extensions
 bun run dev            # opens a Chrome with the extension and hot swaps every save. Needs Rust, for the dev server
 ```
 
-- **Popup** - paste text, pick a voice and speed, press *Read aloud*. A switch picks the company, *Microsoft* or
-  *Google*, and next to the voice is its language. Changing either lands on a fitting voice right away - the one
-  you last picked there since the popup opened, if any. Both fields search as you type: a language by its English or its own name (`heb`,
-  `עבר`), and a voice by name, company, language or gender (`google male`), wherever it is. *Match the
-  text's language* swaps in a voice that speaks the text's script (Hebrew text gets a Hebrew voice), keeping your
-  voice for text it already speaks. A swap stays with the same company
-- **Google's voices** - the ones Google lists to your account, so sign in at gemini.google.com to get them. The list is
-  asked for again once it is a day old, and stays when you sign out. Most read any language, and find it out from the
-  text themselves, and a few read English only. They are the extension's alone: `narrate` and `build:host` don't record
-  them
+- **Popup** - paste text, pick a voice and speed, press *Read aloud*. A drop-down picks the company, *Microsoft*,
+  *Google*, *Anthropic* (Claude) or *OpenAI* (ChatGPT), and below it is the voice, for Microsoft and Anthropic with its language. Changing either lands on a fitting voice
+  right away - the one you last picked there since the popup opened, if any. Both fields search as you type: a language by
+  its English or its own name (`heb`, `עבר`), and a voice by name, company, language, gender or description
+  (`google male`), wherever it is. *Match the text's language* swaps in a voice that speaks the text's script (Hebrew
+  text gets a Hebrew voice), keeping your voice for text it already speaks. A swap stays with the same company
+- **Where the voices come from** - each company's own server, with its own words about each voice. Google has none for
+  Polaris, Flare and Glow, so the popup listens to them once to tell their accent. A list is asked
+  for when you choose its company, and again once it is a day old. Searching covers the companies chosen so far.
+  Google, Claude and ChatGPT list theirs to a signed-in account, so be signed in to gemini.google.com, claude.ai or
+  chatgpt.com in the same browser. There is no other sign-in, and the tab the popup opens for it closes once
+  the voices are in. Google's voices keep reading after you sign out
+- **ChatGPT's voices** - ChatGPT reads in the voice set in your account, so reading with another one from the popup sets
+  it there too, everywhere you use ChatGPT. Pages and other extensions can't do that: they get the voice you picked
+- **Only in the extension** - `narrate` records Microsoft's voices, and Claude's after `bun run sign-in claude`
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
   also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`
 
@@ -115,8 +120,9 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | Path | Role |
 | --- | --- |
 | `src/lib/edge-tts/` | The reimplemented protocol: token, `Sec-MS-GEC`, SSML, frames, streaming client, voice list, chunking |
-| `src/lib/claude-tts/` | The same for Claude's Read aloud, which needs you signed in at claude.ai: the socket client, its messages and five voices, and the WebM wrapper for its Opus audio |
-| `src/cli/sign-in/` | `bun run sign-in claude`: a window for claude.ai's sign-in, and the session kept sealed for `narrate` |
+| `src/lib/claude-tts/` | The same for Claude's Read aloud, which needs you signed in at claude.ai: the socket client, its messages, the voice list, and the WebM wrapper for its Opus audio |
+| `src/lib/chatgpt-tts/` | The same for ChatGPT's Read aloud, which needs you signed in at chatgpt.com: its session, voice list and streaming client |
+| `src/cli/sign-in/` | `bun run sign-in claude`: a window for claude.ai's sign-in that closes by itself, and the session and voices kept sealed for `narrate` |
 | `src/lib/google-tts/` | The same for Gemini's Listen: voice list, protobuf messages, the channel that carries them, streaming client, the spoken word behind each mark |
 | `src/lib/narration/narration.ts` | Narration contract, `[[cue]]` parser and timing |
 | `src/cli/narrate.ts` | The `narrate` CLI: pre-renders and embeds page narration |
@@ -128,7 +134,8 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
 | `src/entrypoints/narration-live.content.ts` | Runs that runtime, live only, on pages the CLI never narrated |
 | `src/lib/player/messages.ts` | The extension's message bus: one `@webext-core/messaging` protocol map, keyed by an enum |
 | `src/lib/player/` | What travels on that bus: commands, statuses, player state and their zod schemas |
-| `src/lib/voices/` | The cached voice lists, whose each voice is, the search and names they are shown by, and which voice speaks a text's language |
+| `src/lib/word-timing/` | Estimates when each word is spoken, from the sound alone, for Claude and ChatGPT |
+| `src/lib/voices/` | The cached voice lists or why one is missing, whose each voice is, the search and names they are shown by, and which voice speaks a text's language |
 | `src/lib/narration/narration-bridge.ts` | The page's message bus: custom events between a narrated page and the bridge |
 | `src/entrypoints/background/` | Header-rewrite rule, message routing, offscreen document |
 | `src/entrypoints/offscreen/` | Player: streams audio into a `MediaSource`, tracks the spoken word |

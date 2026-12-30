@@ -7,7 +7,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
 import { DEFAULT_VOICE } from "@/lib/edge-tts/constants";
 import { DEFAULT_RATE, RateRange } from "@/lib/edge-tts/ssml";
 import { fetchVoices } from "@/lib/edge-tts/voice-list";
@@ -15,10 +14,9 @@ import { parseNarrationScript } from "@/lib/narration/narration";
 import { narrationDataSchema } from "@/lib/narration/narration-clip";
 import { recordClip, type RecordedClip } from "@/lib/narration/record-clip";
 import { rateSchema } from "@/lib/speech-fields";
-import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 import { z } from "@/lib/zod";
 
-import { chooseVoice, requireVoice } from "./narrate/choose-voice";
+import { chooseVoice, isClaudeVoice, requireVoice } from "./narrate/choose-voice";
 import { embedNarration } from "./narrate/embed-narration";
 import { exportClips } from "./narrate/export-clips";
 import { type Card, readCards } from "./narrate/read-cards";
@@ -77,18 +75,21 @@ await runCli(async () => {
     throw new Error(`--rate takes a speed multiplier from ${RateRange.MIN} to ${RateRange.MAX}, got "${values.rate}"`);
   }
 
-  const voices = [...CLAUDE_VOICES, ...(await fetchVoices())];
-  requireVoice({
-    voices,
-    shortName: values.voice
-  });
-
   const input = path.resolve(inputArgument);
   const html = await readFile(input, "utf8");
   const cards = readCards(html);
   if (cards.length === 0) {
     throw new Error(`No data-narrate scripts in ${input}`);
   }
+
+  // Claude's account is only asked when the page or the command names one of its voices
+  const isClaudeNamed = [values.voice, ...cards.map(card => card.pinnedVoice ?? "")].some(isClaudeVoice);
+  const claudeSession = isClaudeNamed ? await loadClaudeSession() : undefined;
+  const voices = [...(claudeSession?.voices ?? []), ...(await fetchVoices())];
+  requireVoice({
+    voices,
+    shortName: values.voice
+  });
 
   for (const [iCard, card] of cards.entries()) {
     checkCard({
@@ -105,11 +106,10 @@ await runCli(async () => {
       voices,
       defaultVoice: values.voice
     });
-    const isClaude = getVoiceProvider(chosen.voice.ShortName) === VoiceProvider.CLAUDE;
     const recorded = await recordClip({
       script: card.script,
       rate: parsedRate.data,
-      claudeSession: isClaude ? await loadClaudeSession() : undefined,
+      claudeSession,
       ...chosen
     });
     clips.push(recorded);

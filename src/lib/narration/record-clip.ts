@@ -48,18 +48,22 @@ async function recordMicrosoft({ text, voice, rate }: { text: string; voice: Voi
 // estimate
 async function recordClaude({ text, voice, session }: { text: string; voice: Voice; session?: ClaudeSession }) {
   if (!session) {
-    throw new Error('Claude\'s voices need a session - run "bun run sign-in" first');
+    throw new Error('Claude\'s voices need a session - run "bun run sign-in claude" first');
   }
 
   const chunks: Uint8Array[] = [];
   await synthesizeWithClaude({
     text,
     voice: voice.ShortName,
+    serverVoice: voice.ServerId,
     rate: DEFAULT_RATE,
-    session,
+    organizationId: session.organizationId,
     openSocket: openClaudeNodeSocket(session),
     onAudio: chunk => chunks.push(chunk),
     onWordBoundary: () => undefined
+  }).catch((error: Error) => {
+    // A session claude.ai no longer takes fails the way a lost connection does
+    throw new Error(`${error.message}\nIf it keeps failing, run "bun run sign-in claude" again`, { cause: error });
   });
   const duration = (chunks.length * PACKET_MS) / MS_PER_SECOND;
   return {
@@ -90,7 +94,7 @@ export async function recordClip({
   claudeSession?: ClaudeSession;
 }) {
   const { text, cues } = parseNarrationScript(script);
-  const isClaude = getVoiceProvider(voice.ShortName) === VoiceProvider.CLAUDE;
+  const isClaude = getVoiceProvider(voice.ShortName) === VoiceProvider.ANTHROPIC;
   const { audio, boundaries, mimeType, extension, duration } = isClaude
     ? await recordClaude({
         text,

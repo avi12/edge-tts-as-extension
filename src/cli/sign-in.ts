@@ -1,6 +1,6 @@
 // Signs in to the service whose voices narrate needs a session for. Claude's Read aloud works only for a
-// signed-in account, so narrate has no session of its own to use. ChatGPT is not here: it reads out a reply
-// it already holds by id, and cannot speak a page's text (research/claude.md)
+// signed-in account, so narrate has no session of its own to use. ChatGPT is not here: narrate does not speak
+// with its voices
 
 import { parseArgs } from "node:util";
 

@@ -1,13 +1,12 @@
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
 import { type ClaudeSession, claudeSessionSchema } from "@/lib/claude-tts/claude-session";
-import { z } from "@/lib/zod";
 
 import { readProtectedFile, writeProtectedFile } from "./protected-file";
+import { SIGN_IN_FOLDER } from "./sign-in-folder";
 
-const SESSION_FILE = path.join(homedir(), ".reverse-engineer-edge-tts", "claude-session.dpapi");
+const SESSION_FILE = path.join(SIGN_IN_FOLDER, "claude-session.dpapi");
 
 let cachedSession: ClaudeSession | undefined;
 
@@ -30,11 +29,10 @@ export async function loadClaudeSession() {
     return undefined;
   }
 
-  const parsed = z
-    .string()
-    .transform(text => JSON.parse(text))
-    .pipe(claudeSessionSchema)
-    .safeParse(await readProtectedFile(SESSION_FILE).catch(() => ""));
+  const kept = await readProtectedFile(SESSION_FILE)
+    .then(text => JSON.parse(text))
+    .catch(() => null);
+  const parsed = claudeSessionSchema.safeParse(kept);
   cachedSession = parsed.success ? parsed.data : undefined;
   return cachedSession;
 }

@@ -112,6 +112,15 @@ export function createPlayer(onChange: (state: SpeakingState) => void) {
         text: state.text.slice(spokenOffset),
         signal,
         onWord: ([time, start, length]) => words.push([time, start + spokenOffset, length]),
+        onEstimatedWords(estimatedWords) {
+          const newWords = estimatedWords.map<WordTiming>(([time, start, length]) => [
+            time,
+            start + spokenOffset,
+            length
+          ]);
+          const iFirst = newWords[0]?.[1] ?? Infinity;
+          words = [...words.filter(([, start]) => start < iFirst), ...newWords];
+        },
         onAudioAppended: startPlayback
       });
     } catch (error) {

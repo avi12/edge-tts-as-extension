@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { synthesizeWithChatGpt } from "@/lib/chatgpt-tts/client";
 import { synthesize } from "@/lib/edge-tts/client";
 import { synthesizeWithGoogle } from "@/lib/google-tts/client";
 import type { WordTiming } from "@/lib/narration/narration-clip";
@@ -7,6 +8,7 @@ import type { WordTiming } from "@/lib/narration/narration-clip";
 import { openAudioBuffer } from "./audio-buffer";
 import { streamSpeech } from "./stream-speech";
 
+vi.mock("@/lib/chatgpt-tts/client", () => ({ synthesizeWithChatGpt: vi.fn() }));
 vi.mock("@/lib/edge-tts/client", () => ({ synthesize: vi.fn() }));
 vi.mock("@/lib/google-tts/client", () => ({
   MAX_REQUEST_LENGTH: 500,
@@ -39,6 +41,7 @@ async function streamOneWord({ onBeforeAppended }: { onBeforeAppended: (reading:
     rate: 1,
     signal: reading.signal,
     onWord: word => words.push(word),
+    onEstimatedWords() {},
     onAudioAppended
   });
   onBeforeAppended(reading);
@@ -77,11 +80,37 @@ describe("streamSpeech", () => {
       rate: 1.5,
       signal: new AbortController().signal,
       onWord() {},
+      onEstimatedWords() {},
       async onAudioAppended() {}
     });
     expect(synthesizeWithGoogle).toHaveBeenCalledWith(expect.objectContaining({ text: "Hello" }));
     expect(synthesize).not.toHaveBeenCalled();
     expect(elAudio.defaultPlaybackRate).toBe(1.5);
     expect(openAudioBuffer).toHaveBeenLastCalledWith(expect.objectContaining({ mimeType: "audio/mpeg" }));
+  });
+
+  it("sends a ChatGPT voice's text to ChatGPT in requests it takes, with the server's id for the voice", async () => {
+    vi.mocked(openAudioBuffer).mockResolvedValue({
+      append: async () => 0,
+      async finish() {}
+    });
+    await streamSpeech({
+      elAudio: Object.create(null),
+      text: "a".repeat(5000),
+      voice: "chatgpt-Spruce",
+      serverVoice: "orbit",
+      rate: 1,
+      signal: new AbortController().signal,
+      onWord() {},
+      onEstimatedWords() {},
+      async onAudioAppended() {}
+    });
+    const requests = vi
+      .mocked(synthesizeWithChatGpt)
+      .mock.calls.map(([{ text, serverVoice }]) => [text.length, serverVoice]);
+    expect(requests).toEqual([
+      [4096, "orbit"],
+      [904, "orbit"]
+    ]);
   });
 });

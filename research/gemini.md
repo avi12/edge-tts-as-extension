@@ -158,6 +158,10 @@ does not know. So the accents were measured, on two texts full of R sounds:
   ([9to5Google, August 2024](https://9to5google.com/2024/08/15/gemini-live-rolling-out/)). Polaris came later, and
   by ear it is British too
 
+The three voices Google has no words for are listened to by the popup, once, and their accent kept with the list
+(`src/lib/google-tts/accent/`). The method is Edge Plus's: in a sentence full of stressed vowels before an R, how much
+is left where the third formant is without one.
+
 Asked for `en-GB`, `en-AU` or `en-IN`, the ten voices that read any language change their accent to it. `E22`, `E20`
 and `E5` give way to another voice there.
 
@@ -188,26 +192,33 @@ Reported by the gemini-live-windows session, not read here. The "Select voice" p
 
 ### The language asked for decides the list (2026-12-29)
 
-Found by the Edge Plus session, and `["en"]` and `[]` then run here, each in one signed-in account:
+Found by the Edge Plus session, and the arguments the extension sends then run here, each in one signed-in account:
 
 | Argument | Voices |
 | --- | --- |
-| `["en"]`, and by Edge Plus `en-US` | 11: the nine below, with Flare and Glow |
-| `[]`, and by Edge Plus `en-GB`, `he`, `fr`, `de`, `es`, `ja`, `ar`, `hi` | 11: the nine below, with Lyra and Nova |
+| `["en-US",true]` | all 13 of the table |
+| `[]`, and by Edge Plus `en-GB`, `he`, `fr`, `de`, `es`, `ja`, `ar`, `hi` | 11: without Flare and Glow |
+| `["en"]`, and by Edge Plus `en-US` | 11: without Lyra and Nova |
 
-The nine are Polaris, Capella, Dipper, Eclipse, Orbit, Orion, Pegasus, Ursa and Vega. So the two lists together
-hold the table's thirteen, and a voice that is only in the English one reads only English.
+So `true` behind the language is what brings every voice. One that `[]` leaves out was taken for English only until
+2026-12-29. Now all are listed for any language, as Code Walkthrough does: they do read it, though not always in
+their own voice (below).
 
-The extension asks for both in one request (`src/lib/google-tts/voice-list.ts`), a POST to
+The fourth cell describes the voice, such as "Energetic · Deeper voice" for Orbit. Flare, Glow and Polaris have an
+empty text there. The words depend on the language too: Capella is "British Accent · Higher voice" for `en-US`, but by
+Edge Plus "Serene · Higher voice" for `en` and `en-GB`. So both are asked for, and their words joined.
+
+The extension asks for both lists in one request (`src/lib/google-tts/voice-list.ts`), a POST to
 `/_/BardChatUi/data/batchexecute?rpcids=ehqUIc`:
 
-- `f.req` is `[[["ehqUIc","[\"en\"]",null,"english"],["ehqUIc","[]",null,"every-language"]]]`. The last text is free,
-  and comes back at the end of its answer's row
+- `f.req` is `[[["ehqUIc","[\"en\",true]",null,"words"],["ehqUIc","[\"en-US\",true]",null,"accents"]]]`. The last
+  text is free, and comes back at the end of its answer's row
 - `at` is `SNlM0e` from the HTML of `/app`, which is there for a signed-in account only
 - The page's other parameters (`bl`, `f.sid`, `hl`, `rt`) are not needed. Without `rt` the reply is one JSON array
   behind `)]}'`
 
-Gemini lists Polaris for every language, but the synthesizer hands its French to another voice (see Voices).
+Gemini lists Polaris for every language, but it is a voice of its own in English only. By Edge Plus's measurement
+Polaris, Flare and Glow are one and the same voice in Hebrew, byte for byte, and Orbit's in French.
 
 ## Dictation uses the same channel
 

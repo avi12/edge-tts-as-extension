@@ -6,16 +6,17 @@ import { parseGoogleVoices } from "./voice-list";
 import { GOOGLE_VOICES } from "./voice-list.fixture";
 
 describe("parseGoogleVoices", () => {
-  it("tells the voices that only read English from the ones that read any language", () => {
-    expect(GOOGLE_VOICES.map(({ ShortName, Locale }) => [ShortName, Locale])).toEqual([
-      ["google-Polaris", "mul"],
-      ["google-Capella", "mul"],
-      ["google-Dipper", "mul"],
-      ["google-Orbit", "mul"],
-      ["google-Lyra", "mul"],
-      ["google-Flare", "en"],
-      ["google-Glow", "en"]
+  it("lists each voice once, for any language", () => {
+    expect(GOOGLE_VOICES.map(({ ShortName }) => ShortName)).toEqual([
+      "google-Polaris",
+      "google-Capella",
+      "google-Dipper",
+      "google-Orbit",
+      "google-Lyra",
+      "google-Flare",
+      "google-Glow"
     ]);
+    expect(new Set(GOOGLE_VOICES.map(({ Locale }) => Locale))).toEqual(new Set(["mul"]));
   });
 
   it("keeps the id the speech server knows a voice by", () => {
@@ -25,8 +26,14 @@ describe("parseGoogleVoices", () => {
     });
   });
 
+  it("joins what the server says in both lists, and leaves it out where the server has none", () => {
+    const [polaris, capella] = GOOGLE_VOICES;
+    expect(capella?.Description).toBe("Serene · Higher voice · British Accent");
+    expect(polaris).not.toHaveProperty("Description");
+  });
+
   it("refuses a reply without the lists", () => {
-    expect(() => parseGoogleVoices(')]}\'\n\n[["wrb.fr","ehqUIc",null,null,null,[7],"english"]]')).toThrow(
+    expect(() => parseGoogleVoices(')]}\'\n\n[["wrb.fr","ehqUIc",null,null,null,[7],"words"]]')).toThrow(
       "Gemini didn't send its voices"
     );
   });

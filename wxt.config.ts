@@ -1,6 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "wxt";
 
+import { CHATGPT_HOST } from "./src/lib/chatgpt-tts/constants";
 import { CLAUDE_HOST } from "./src/lib/claude-tts/constants";
 import { fetchApiKey } from "./src/lib/google-tts/api-key";
 import { GEMINI_HOST } from "./src/lib/google-tts/gemini-page";
@@ -30,7 +31,7 @@ export default defineConfig({
   manifest: {
     // Our store listing copy
     name: "Edge Read Aloud",
-    description: "Read any text aloud with the online voices of Microsoft Edge, Google Gemini and Claude",
+    description: "Read any text aloud with the online voices of Microsoft Edge, Google Gemini, Claude and ChatGPT",
     // The panel on a narrated page takes its colors from light-dark(), which arrived in Chrome 123, so an older
     // one would show it without any. Hints on the buttons need a newer one still, and are only missing below it
     // https://developer.mozilla.org/docs/Web/CSS/color_value/light-dark#browser_compatibility
@@ -47,13 +48,14 @@ export default defineConfig({
     // Chrome's own doc lists only http, https and file - so the wss entry is ours, spelled out next to
     // the https one for the same host rather than assumed to be covered by it
     // https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns
-    // Claude's is the one that needs the login: with host permission the extension's requests to claude.ai
-    // carry the browser's own cookies, so nothing of the session is copied or kept (research/claude.md)
+    // Claude and ChatGPT need the login: with host permission the extension's requests to them carry the
+    // browser's own cookies (research/claude.md, research/chatgpt.md)
     host_permissions: [
       "https://speech.platform.bing.com/*",
       "https://api.msedgeservices.com/*",
       "wss://api.msedgeservices.com/*",
       `https://${GEMINI_HOST}/*`,
+      `https://${CHATGPT_HOST}/*`,
       `https://${CLAUDE_HOST}/*`,
       `wss://${CLAUDE_HOST}/*`
     ]

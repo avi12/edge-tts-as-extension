@@ -1,8 +1,16 @@
 import type { Voice, VoiceGender } from "@/lib/edge-tts/voice-list";
 
 import { ANY_LANGUAGE, findClosestVoice, findVoice, getLanguage, getLikelyLocale, isFluent } from "./language";
-import { getLanguageName, matchesQuery, searchVoices } from "./voice-names";
-import { getVoiceProvider, type VoiceProvider } from "./voice-provider";
+import {
+  getDescription,
+  getLanguageName,
+  getRegionName,
+  getStatedGender,
+  joinDetails,
+  matchesQuery,
+  searchVoices
+} from "./voice-names";
+import { getVoiceProvider, VoiceProvider } from "./voice-provider";
 
 // How a voice is looked for: whose it is, then what it reads, then the voice itself
 export interface VoiceFilter {
@@ -18,7 +26,15 @@ interface LanguageOption {
   voiceCount: number;
 }
 
-export function isOffered({ voice, filter }: { voice: Voice; filter: VoiceFilter }) {
+// These companies' voices each speak a language of their own, so that is chosen first. The others' read any language,
+// and are all in one list
+const PROVIDERS_BY_LANGUAGE = new Set([VoiceProvider.MICROSOFT, VoiceProvider.ANTHROPIC]);
+
+export function isBrowsedByLanguage(provider: VoiceProvider) {
+  return PROVIDERS_BY_LANGUAGE.has(provider);
+}
+
+function isOffered({ voice, filter }: { voice: Voice; filter: VoiceFilter }) {
   return (
     getVoiceProvider(voice.ShortName) === filter.provider &&
     isFluent({
@@ -28,11 +44,50 @@ export function isOffered({ voice, filter }: { voice: Voice; filter: VoiceFilter
   );
 }
 
+// What a voice's row says after its name. Of the voices of the chosen company and language, only what tells them
+// apart: a word they all share would repeat on every row
+export function createVoiceDescriber({ voices, filter }: { voices: Voice[]; filter: VoiceFilter }) {
+  function getOfferedDetails(voice: Voice) {
+    return [getDescription(voice), getRegionName(voice), getStatedGender(voice)];
+  }
+
+  const [firstDetails, ...otherDetails] = voices
+    .filter(voice =>
+      isOffered({
+        voice,
+        filter
+      })
+    )
+    .map(getOfferedDetails);
+
+  const isAlone = otherDetails.length === 0;
+  const tellingDetails = firstDetails?.map(
+    (firstDetail, iDetail) => isAlone || otherDetails.some(details => details[iDetail] !== firstDetail)
+  );
+
+  return (voice: Voice) => {
+    const isListed = isOffered({
+      voice,
+      filter
+    });
+    const provider = getVoiceProvider(voice.ShortName);
+    return {
+      otherProvider: provider === filter.provider ? undefined : provider,
+      details: joinDetails(
+        isListed
+          ? getOfferedDetails(voice).filter((_, iDetail) => tellingDetails?.[iDetail])
+          : [getDescription(voice), voice.LocaleName, getStatedGender(voice)]
+      )
+    };
+  };
+}
+
 // The user's own region of a language, or its main one
 function getHomeLocale({ language, userLocales }: { language: string; userLocales: readonly string[] }) {
   return getLikelyLocale(userLocales.find(locale => getLanguage(locale) === language) ?? language);
 }
 
+// The user's own region of the language first
 function listVoices({
   voices,
   filter,

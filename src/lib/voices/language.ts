@@ -88,6 +88,44 @@ export function isFluent({ voice, locale }: { voice: Voice; locale: string }) {
   return voiceLanguage === ANY_LANGUAGE || voiceLanguage === getLanguage(locale);
 }
 
+const FALLBACK_LANGUAGE = "en";
+
+// The voice that reads for a picked one. Once its company no longer lists it, that is the company's first in a language
+// the listener reads, else in English, else its first. Undefined while none of the company's voices are known
+export function findVoiceInUse({
+  voices,
+  shortName,
+  userLocales
+}: {
+  voices: Voice[];
+  shortName: string;
+  userLocales: readonly string[];
+}) {
+  const pickedVoice = findVoice({
+    voices,
+    shortName
+  });
+  if (pickedVoice) {
+    return pickedVoice;
+  }
+
+  const provider = getVoiceProvider(shortName);
+  const providerVoices = voices.filter(voice => getVoiceProvider(voice.ShortName) === provider);
+  for (const locale of [...userLocales, FALLBACK_LANGUAGE]) {
+    const fluentVoice = providerVoices.find(voice =>
+      isFluent({
+        voice,
+        locale
+      })
+    );
+    if (fluentVoice) {
+      return fluentVoice;
+    }
+  }
+
+  return providerVoices[0];
+}
+
 // The exact locale asked for first, then the gender
 export function findClosestVoice({
   voices,

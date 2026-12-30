@@ -1,12 +1,13 @@
-import type { Voice } from "@/lib/edge-tts/voice-list";
+import type { Voice, VoiceGender } from "@/lib/edge-tts/voice-list";
 
 import { getVoiceProvider } from "./voice-provider";
 
 // The shape FriendlyName actually arrives in from the Read Aloud voice list (the Azure REST reference
 // documents the other fields but not this one), measured against the live list:
-// "Microsoft Aria Online (Natural) - English (United States)" -> "Aria". Our own list of Google's voices
-// writes theirs the same way: "Google Orbit"
-const VOICE_NAME_PREFIX = /^(?:Microsoft|Google) /;
+// "Microsoft Aria Online (Natural) - English (United States)" -> "Aria". Our own lists of the other
+// companies' voices write theirs the same way: "Google Orbit"
+// The names go by the product, the company beside them is the provider's
+const VOICE_NAME_PREFIX = /^(?:Microsoft|Google|Claude|ChatGPT) /;
 const VOICE_NAME_SUFFIX = / Online.*$/;
 // The service's multilingual voices carry the word in their ShortName, and read text in any language. In a
 // name it is glued on: "EmmaMultilingual"
@@ -14,14 +15,47 @@ const VOICE_NAME_SUFFIX = / Online.*$/;
 export const MULTILINGUAL_MARKER = "Multilingual";
 const MULTILINGUAL_SUFFIX = new RegExp(`(?<=\\p{Ll})${MULTILINGUAL_MARKER}$`, "u");
 
+// "en-IN-NeerjaExpressiveNeural" goes by the same name as "en-IN-NeerjaNeural". Only the ShortName tells them apart
+const EXPRESSIVE_SHORT_NAME = /ExpressiveNeural$/;
+
 export function getVoiceName(voice: Voice) {
-  return voice.FriendlyName.replace(VOICE_NAME_PREFIX, "")
+  const name = voice.FriendlyName.replace(VOICE_NAME_PREFIX, "")
     .replace(VOICE_NAME_SUFFIX, "")
     .replace(MULTILINGUAL_SUFFIX, " (Multilingual)");
+  return EXPRESSIVE_SHORT_NAME.test(voice.ShortName) ? `${name} (Expressive)` : name;
+}
+
+// Typed by the enum but written out, because importing its value would bring zod into the narration runtime
+const UNSTATED_GENDER: `${VoiceGender.UNKNOWN}` = "Unknown";
+
+export function getStatedGender(voice: Voice) {
+  const isStated = `${voice.Gender}` !== UNSTATED_GENDER;
+  return isStated ? voice.Gender : undefined;
+}
+
+const DETAIL_SEPARATOR = " · ";
+
+export function joinDetails(details: (string | undefined)[]) {
+  return details.filter(Boolean).join(DETAIL_SEPARATOR);
+}
+
+// How it sounds, in the service's own words where it has them
+export function getDescription({ Description, HeardDescription }: Voice) {
+  return Description ?? HeardDescription;
+}
+
+// All there is to say after the name
+export function getVoiceDetails(voice: Voice) {
+  return joinDetails([
+    getVoiceProvider(voice.ShortName),
+    getDescription(voice),
+    voice.LocaleName,
+    getStatedGender(voice)
+  ]);
 }
 
 export function getVoiceLabel(voice: Voice) {
-  return [getVoiceName(voice), getVoiceProvider(voice.ShortName), voice.LocaleName, voice.Gender].join(" · ");
+  return joinDetails([getVoiceName(voice), getVoiceDetails(voice)]);
 }
 
 // LocaleName is a language with its region behind it, "English (United States)" - or bare, "Catalan". Our own
@@ -32,14 +66,8 @@ export function getLanguageName(voice: Voice) {
   return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.language ?? voice.LocaleName;
 }
 
-// The whole LocaleName when it has no region: "Catalan"
 export function getRegionName(voice: Voice) {
-  return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.region ?? voice.LocaleName;
-}
-
-// Enough beside voices of the same company and language
-export function getShortVoiceLabel(voice: Voice) {
-  return [getVoiceName(voice), getRegionName(voice), voice.Gender].join(" · ");
+  return LANGUAGE_AND_REGION.exec(voice.LocaleName)?.groups?.region;
 }
 
 const WORD_GAPS = /[^\p{L}\p{N}]+/u;
@@ -54,11 +82,11 @@ export function matchesQuery({ text, query }: { text: string; query: string }) {
   return splitWords(query).every(typedWord => words.some(word => word.startsWith(typedWord)));
 }
 
-// By label or locale: "goo male" finds Google's male voices, and only those
+// By label, the server's description included, product ("claude") or locale: "goo male" finds Google's male voices, and only those
 export function searchVoices({ voices, query }: { voices: Voice[]; query: string }) {
   return voices.filter(voice =>
     matchesQuery({
-      text: `${getVoiceLabel(voice)} ${voice.Locale}`,
+      text: `${getVoiceLabel(voice)} ${voice.FriendlyName} ${voice.Locale}`,
       query
     })
   );

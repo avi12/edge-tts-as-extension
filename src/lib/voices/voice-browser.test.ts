@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { VoiceGender } from "@/lib/edge-tts/voice-list";
+import { CLAUDE_VOICES } from "@/lib/claude-tts/voice-list.fixture";
+import { type Voice, VoiceGender } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES } from "@/lib/google-tts/voice-list.fixture";
 
 import { ANY_LANGUAGE } from "./language";
-import { chooseLanguage, chooseVoice, findVoices, listLanguages, searchLanguages } from "./voice-browser";
+import {
+  chooseLanguage,
+  chooseVoice,
+  createVoiceDescriber,
+  findVoices,
+  listLanguages,
+  searchLanguages
+} from "./voice-browser";
 import { VoiceProvider } from "./voice-provider";
 
 const ENGLISH = "en";
@@ -48,10 +56,9 @@ describe("listLanguages", () => {
     ]);
   });
 
-  it("counts Google's voices for any language under English too", () => {
+  it("puts all of Google's voices under any language", () => {
     expect(getLanguages(VoiceProvider.GOOGLE).map(({ name, voiceCount }) => [name, voiceCount])).toEqual([
-      ["Any language", 5],
-      ["English", 7]
+      ["Any language", 7]
     ]);
   });
 
@@ -68,7 +75,7 @@ describe("chooseLanguage", () => {
   it.each([
     [VoiceProvider.MICROSOFT, [HEBREW], HEBREW],
     [VoiceProvider.GOOGLE, [HEBREW], ANY_LANGUAGE],
-    [VoiceProvider.GOOGLE, [ENGLISH], ENGLISH],
+    [VoiceProvider.GOOGLE, [ENGLISH], ANY_LANGUAGE],
     [VoiceProvider.MICROSOFT, [ANY_LANGUAGE], ENGLISH]
   ])("shows %s in %s as %s", (provider, wantedLanguages, language) => {
     expect(
@@ -101,6 +108,79 @@ describe("findVoices", () => {
   it("searches every voice once something is typed, the chosen ones first", () => {
     expect(findNames("male").slice(0, 2)).toEqual(["en-US-GuyNeural", "google-Dipper"]);
     expect(findNames("hila")).toEqual(["he-IL-HilaNeural"]);
+  });
+});
+
+describe("Claude's voices", () => {
+  it("are listed for the chosen language only", () => {
+    const offered = findVoices({
+      voices: CLAUDE_VOICES,
+      filter: {
+        provider: VoiceProvider.ANTHROPIC,
+        language: HEBREW
+      },
+      userLocales: USER_LOCALES,
+      query: ""
+    });
+    expect(offered.map(({ ShortName }) => ShortName)).toEqual(["claude-He-a"]);
+  });
+});
+
+describe("createVoiceDescriber", () => {
+  const CATALAN = createVoice(["Joana", "ca-ES", "Catalan", VoiceGender.FEMALE]);
+
+  function describeAll({ voices, language }: { voices: Voice[]; language: string }) {
+    const describeVoice = createVoiceDescriber({
+      voices,
+      filter: {
+        provider: VoiceProvider.MICROSOFT,
+        language
+      }
+    });
+    return voices.map(voice => describeVoice(voice).details);
+  }
+
+  it("leaves out what every offered voice shares", () => {
+    const voices = VOICES.filter(({ Locale }) => Locale === "he-IL").map(voice => ({
+      ...voice,
+      Description: "Friendly"
+    }));
+    expect(
+      describeAll({
+        voices,
+        language: HEBREW
+      })
+    ).toEqual(["Male", "Female"]);
+  });
+
+  it("describes a voice with none beside it, without its bare language", () => {
+    const voice = {
+      ...CATALAN,
+      Description: "Friendly"
+    };
+    expect(
+      describeAll({
+        voices: [voice],
+        language: "ca"
+      })
+    ).toEqual(["Friendly · Female"]);
+  });
+
+  it("names the company of another one's voice only", () => {
+    const describeVoice = createVoiceDescriber({
+      voices: VOICES,
+      filter: {
+        provider: VoiceProvider.MICROSOFT,
+        language: ENGLISH
+      }
+    });
+    expect(describeVoice(CATALAN)).toEqual({
+      otherProvider: undefined,
+      details: "Catalan · Female"
+    });
+    expect(GOOGLE_VOICES.map(voice => describeVoice(voice).otherProvider)).toEqual(
+      GOOGLE_VOICES.map(() => VoiceProvider.GOOGLE)
+    );
   });
 });
 

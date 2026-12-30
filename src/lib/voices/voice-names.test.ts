@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES } from "@/lib/google-tts/voice-list.fixture";
 
-import { getVoiceLabel, searchVoices } from "./voice-names";
+import { ANY_LANGUAGE } from "./language";
+import { getVoiceLabel, getVoiceName, searchVoices } from "./voice-names";
 
 const EMMA = {
   ShortName: "en-US-EmmaMultilingualNeural",
@@ -27,17 +28,51 @@ function findLabels(query: string) {
   }).map(getVoiceLabel);
 }
 
+describe("getVoiceName", () => {
+  it("tells an expressive voice from the plain one of the same name", () => {
+    const names = ["en-IN-NeerjaExpressiveNeural", "en-IN-NeerjaNeural"].map(ShortName =>
+      getVoiceName({
+        ShortName,
+        FriendlyName: "Microsoft Neerja Online (Natural) - English (India)",
+        Locale: "en-IN",
+        LocaleName: "English (India)",
+        Gender: VoiceGender.FEMALE
+      })
+    );
+    expect(names).toEqual(["Neerja (Expressive)", "Neerja"]);
+  });
+});
+
 describe("searchVoices", () => {
   it("says whose voice each one is, and finds it by that", () => {
     expect(findLabels("microsoft")).toEqual([
       "Emma (Multilingual) · Microsoft · English (United States) · Female",
       "Avri · Microsoft · Hebrew (Israel) · Male"
     ]);
-    expect(findLabels("orbit")).toEqual(["Orbit · Google · Any language · Male"]);
+  });
+
+  it("says and finds the server's words for a voice, and leaves out what is not stated", () => {
+    const voices = [
+      {
+        ShortName: "claude-Sample",
+        FriendlyName: "Claude Sample",
+        Locale: ANY_LANGUAGE,
+        LocaleName: "Any language",
+        Gender: VoiceGender.UNKNOWN,
+        Description: "Warm and calm"
+      },
+      EMMA
+    ];
+    expect(
+      searchVoices({
+        voices,
+        query: "calm"
+      }).map(getVoiceLabel)
+    ).toEqual(["Sample · Anthropic · Warm and calm · Any language"]);
   });
 
   it("matches the start of each typed word, in any order", () => {
-    expect(findLabels("male goo eng")).toEqual(["Glow · Google · English · Male"]);
+    expect(findLabels("male goo ener")).toEqual(["Orbit · Google · Energetic · Deeper voice · Any language · Male"]);
     expect(findLabels("he-IL")).toHaveLength(1);
     expect(findLabels("nobody")).toEqual([]);
   });

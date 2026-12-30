@@ -5,5 +5,8 @@ export enum StorageKey {
   SETTINGS = "sync:settings",
   DRAFT = "local:draft",
   VOICES = "local:voices",
-  GOOGLE_VOICES = "local:google-voices"
+  GOOGLE_VOICES = "local:google-voices",
+  CLAUDE_VOICES = "local:claude-voices",
+  CHATGPT_VOICES = "local:chatgpt-voices",
+  SIGN_IN_TAB = "local:sign-in-tab"
 }

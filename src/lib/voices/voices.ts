@@ -1,80 +1,222 @@
 import { storage } from "wxt/utils/storage";
 
-import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
+import { CHATGPT_ORIGIN, CHATGPT_SESSION_COOKIE } from "@/lib/chatgpt-tts/constants";
+import { fetchChatGptVoices } from "@/lib/chatgpt-tts/voice-list";
+import { CLAUDE_ORIGIN, SESSION_COOKIE } from "@/lib/claude-tts/constants";
+import { fetchClaudeVoices } from "@/lib/claude-tts/voice-list";
 import { fetchVoices, type Voice, voicesSchema } from "@/lib/edge-tts/voice-list";
 import { getErrorMessage } from "@/lib/errors";
 import { fetchGoogleVoices } from "@/lib/google-tts/voice-list";
 import { StorageKey } from "@/lib/storage-key";
 import { z } from "@/lib/zod";
 
+import { hasSessionCookie } from "./session-cookie";
 import { VoiceProvider } from "./voice-provider";
 
 // Our cache window, not the services': Microsoft's list is over 300 voices that change between Edge releases, so a
 // day saves the round trip without going stale in any way a user would notice
 const VOICE_CACHE_MS = 24 * 60 * 60 * 1000;
+// Ours: a site that hangs must not keep a reading or the popup waiting
+const LIST_TIMEOUT_MS = 10_000;
 
-// A cache an older version wrote in another shape is fetched again rather than read
+export enum VoiceListStatus {
+  LOADING = "loading",
+  LOADED = "loaded",
+  SIGNED_OUT = "signed-out",
+  FAILED = "failed"
+}
+
+export function createVoiceList({
+  status,
+  voices = [],
+  error
+}: {
+  status: VoiceListStatus;
+  voices?: Voice[];
+  error?: string;
+}) {
+  return {
+    status,
+    voices,
+    error
+  };
+}
+
+export type VoiceList = ReturnType<typeof createVoiceList>;
+
+function createLoadedList(voices: Voice[]) {
+  return createVoiceList({
+    status: VoiceListStatus.LOADED,
+    voices
+  });
+}
+
+// Raised whenever a list says more about its voices. One kept by an older version still parses, but would go
+// without the new words until its day is over. The first version wrote no number
+export const VOICE_CACHE_VERSION = 3;
+
+// A cache of another version or shape is fetched again rather than read
 const voiceCacheSchema = z.object({
+  version: z.literal(VOICE_CACHE_VERSION),
   voices: voicesSchema,
   fetchedAt: z.int().nonnegative()
 });
 
 type VoiceCache = z.infer<typeof voiceCacheSchema>;
 
+// What was heard of a voice outlives the list it was heard for
+function keepHeard({ voices, keptVoices }: Record<"voices" | "keptVoices", Voice[]>) {
+  const heard = new Map(keptVoices.map(({ ShortName, HeardDescription }) => [ShortName, HeardDescription]));
+  return voices.map(voice => {
+    const HeardDescription = heard.get(voice.ShortName);
+    return HeardDescription === undefined
+      ? voice
+      : {
+          ...voice,
+          HeardDescription
+        };
+  });
+}
+
 // Local, not sync: nothing here was chosen by the user, it is only a cache that saves a network round
 // trip, and Microsoft's list is far past sync's 102,400 byte quota
 // https://developer.chrome.com/docs/extensions/reference/api/storage#property-sync-sync-QUOTA_BYTES
-function createCachedList({ key, fetchList }: { key: StorageKey; fetchList: () => Promise<Voice[] | null> }) {
+function createCachedList({
+  key,
+  fetchList,
+  sessionCookie
+}: {
+  key: StorageKey;
+  fetchList: () => Promise<Voice[] | null>;
+  // Of a company whose voices no longer read once the account that listed them has signed out
+  sessionCookie?: Parameters<typeof hasSessionCookie>[0];
+}) {
   const cache = storage.defineItem<VoiceCache | null>(key, { fallback: null });
 
-  // The list last fetched outlives its day for as long as the service gives no newer one
-  return async () => {
-    const parsed = voiceCacheSchema.safeParse(await cache.getValue());
+  async function fetchInTime() {
+    const timeout = Promise.withResolvers<never>();
+    const timeoutId = setTimeout(
+      () => timeout.reject(new Error("The voice list took too long to load")),
+      LIST_TIMEOUT_MS
+    );
+    try {
+      return await Promise.race([fetchList(), timeout.promise]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  async function readKept() {
+    return voiceCacheSchema.safeParse(await cache.getValue());
+  }
+
+  // A renewed list is asked for again even while the kept one is fresh
+  async function load({ isRenewed = false } = {}) {
+    const parsed = await readKept();
+    const keptVoices = parsed.success ? parsed.data.voices : null;
     const isCacheFresh = parsed.success && Date.now() - parsed.data.fetchedAt < VOICE_CACHE_MS;
-    if (isCacheFresh) {
-      return parsed.data.voices;
+    const isCacheUsed = isCacheFresh && !isRenewed && (!sessionCookie || (await hasSessionCookie(sessionCookie)));
+    if (isCacheUsed) {
+      return createLoadedList(parsed.data.voices);
     }
 
     try {
-      const voices = await fetchList();
-      if (voices) {
+      const fetchedVoices = await fetchInTime();
+      if (fetchedVoices) {
+        const voices = keepHeard({
+          voices: fetchedVoices,
+          keptVoices: keptVoices ?? []
+        });
         await cache.setValue({
+          version: VOICE_CACHE_VERSION,
           voices,
           fetchedAt: Date.now()
         });
-        return voices;
+        return createLoadedList(voices);
       }
     } catch (error) {
-      if (!parsed.success) {
-        throw error;
-      }
+      // The list last fetched outlives its day for as long as the service gives no newer one
+      return keptVoices
+        ? createLoadedList(keptVoices)
+        : createVoiceList({
+            status: VoiceListStatus.FAILED,
+            error: getErrorMessage(error)
+          });
     }
 
-    return parsed.data?.voices ?? [];
+    if (keptVoices && !sessionCookie) {
+      return createLoadedList(keptVoices);
+    }
+
+    await cache.removeValue();
+    return createVoiceList({ status: VoiceListStatus.SIGNED_OUT });
+  }
+
+  return {
+    load,
+    async replaceVoices(voices: Voice[]) {
+      const parsed = await readKept();
+      if (parsed.success) {
+        await cache.setValue({
+          ...parsed.data,
+          voices
+        });
+      }
+    },
+    async readKeptVoices() {
+      const parsed = await readKept();
+      return parsed.success ? parsed.data.voices : [];
+    }
   };
 }
 
 const VOICE_LISTS = {
-  [VoiceProvider.CLAUDE]: async () => CLAUDE_VOICES,
+  [VoiceProvider.MICROSOFT]: createCachedList({
+    key: StorageKey.VOICES,
+    fetchList: fetchVoices
+  }),
   [VoiceProvider.GOOGLE]: createCachedList({
     key: StorageKey.GOOGLE_VOICES,
     fetchList: fetchGoogleVoices
   }),
-  [VoiceProvider.MICROSOFT]: createCachedList({
-    key: StorageKey.VOICES,
-    fetchList: fetchVoices
+  [VoiceProvider.ANTHROPIC]: createCachedList({
+    key: StorageKey.CLAUDE_VOICES,
+    fetchList: fetchClaudeVoices,
+    sessionCookie: {
+      url: CLAUDE_ORIGIN,
+      name: SESSION_COOKIE
+    }
+  }),
+  [VoiceProvider.OPENAI]: createCachedList({
+    key: StorageKey.CHATGPT_VOICES,
+    fetchList: fetchChatGptVoices,
+    sessionCookie: {
+      url: CHATGPT_ORIGIN,
+      name: CHATGPT_SESSION_COOKIE
+    }
   })
 };
 
-export async function loadProviderVoices(provider: VoiceProvider) {
-  return VOICE_LISTS[provider]();
+// Never rejects: a list that could not be had says why
+export async function loadVoiceList(provider: VoiceProvider) {
+  return VOICE_LISTS[provider].load();
 }
 
-// One company's failure leaves the others' voices
-export async function loadVoices() {
-  const lists = await Promise.allSettled(Object.values(VOICE_LISTS).map(loadList => loadList()));
-  return {
-    voices: lists.flatMap(list => (list.status === "fulfilled" ? list.value : [])),
-    errors: lists.flatMap(list => (list.status === "rejected" ? [getErrorMessage(list.reason)] : []))
-  };
+export async function replaceVoices({ provider, voices }: { provider: VoiceProvider; voices: Voice[] }) {
+  await VOICE_LISTS[provider].replaceVoices(voices);
+}
+
+export async function renewVoiceList(provider: VoiceProvider) {
+  return VOICE_LISTS[provider].load({ isRenewed: true });
+}
+
+// One company's list, with what is kept of the others', so no site is asked for voices nobody chose to see
+export async function loadVoicesAround(provider: VoiceProvider) {
+  const lists = await Promise.all(
+    Object.values(VoiceProvider).map(async option => {
+      const isAsked = option === provider;
+      return isAsked ? (await loadVoiceList(option)).voices : VOICE_LISTS[option].readKeptVoices();
+    })
+  );
+  return lists.flat();
 }

@@ -2,17 +2,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { storage } from "wxt/utils/storage";
 
-import { CLAUDE_VOICES } from "@/lib/claude-tts/claude-voices";
+import { CHATGPT_VOICES, CHATGPT_VOICES_REPLY } from "@/lib/chatgpt-tts/voice-list.fixture";
+import { CLAUDE_START_REPLY, CLAUDE_VOICES } from "@/lib/claude-tts/voice-list.fixture";
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES, GOOGLE_VOICES_REPLY } from "@/lib/google-tts/voice-list.fixture";
 import { StorageKey } from "@/lib/storage-key";
 
-import { loadVoices } from "./voices";
+import { VoiceProvider } from "./voice-provider";
+import {
+  loadVoiceList,
+  loadVoicesAround,
+  renewVoiceList,
+  replaceVoices,
+  VOICE_CACHE_VERSION,
+  VoiceListStatus
+} from "./voices";
 
+enum Address {
+  MICROSOFT_VOICES = "speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list",
+  GEMINI_PAGE = "gemini.google.com/app",
+  GOOGLE_VOICES = "gemini.google.com/_/BardChatUi/data/batchexecute",
+  CLAUDE_ORGANIZATIONS = "claude.ai/api/organizations",
+  CLAUDE_START = "claude.ai/edge-api/bootstrap/5b7f1b8e-6c0e-4f6e-9d57-2d6f6c1c0a11/app_start",
+  CHATGPT_SESSION = "chatgpt.com/api/auth/session",
+  CHATGPT_VOICES = "chatgpt.com/backend-api/settings/voices"
+}
+
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = {
-  name: "__Secure-1PSID",
+  name: "session",
   value: "session",
-  domain: ".google.com",
+  domain: "example.com",
   hostOnly: false,
   httpOnly: true,
   path: "/",
@@ -21,103 +41,238 @@ const SESSION_COOKIE = {
   session: false,
   storeId: "0"
 } as const;
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const ARIA = {
   ShortName: "en-US-AriaNeural",
   FriendlyName: "Microsoft Aria Online (Natural) - English (United States)",
   Locale: "en-US",
   LocaleName: "English (United States)",
-  Gender: VoiceGender.FEMALE
+  Gender: VoiceGender.FEMALE,
+  Description: "Positive, Confident"
+};
+const SERVED_ARIA = {
+  ShortName: ARIA.ShortName,
+  FriendlyName: ARIA.FriendlyName,
+  Locale: ARIA.Locale,
+  LocaleName: ARIA.LocaleName,
+  Gender: ARIA.Gender,
+  VoiceTag: {
+    ContentCategories: ["News"],
+    VoicePersonalities: ["Positive", "Confident"]
+  }
+};
+const SIGNED_OUT_LIST = {
+  status: VoiceListStatus.SIGNED_OUT,
+  voices: []
 };
 
-describe("loadVoices", () => {
-  const fetchMicrosoft = vi.fn(async () => Response.json([ARIA]));
-  const fetchPage = vi.fn(async () => new Response('{"SNlM0e":"token"}'));
-  const fetchGoogle = vi.fn(async (_body: URLSearchParams) => new Response(GOOGLE_VOICES_REPLY));
-  let isSignedIn = true;
-
-  beforeEach(() => {
-    fakeBrowser.reset();
-    isSignedIn = true;
-    vi.clearAllMocks();
-    vi.stubGlobal("fetch", async (url: string, init?: { body: URLSearchParams }) => {
-      if (url.endsWith("/app")) {
-        return fetchPage();
+const ANSWERS = {
+  [Address.MICROSOFT_VOICES]: () => Response.json([SERVED_ARIA]),
+  [Address.GEMINI_PAGE]: () => new Response('{"SNlM0e":"token"}'),
+  [Address.GOOGLE_VOICES]: () => new Response(GOOGLE_VOICES_REPLY),
+  [Address.CLAUDE_ORGANIZATIONS]: () =>
+    Response.json([
+      {
+        uuid: "5b7f1b8e-6c0e-4f6e-9d57-2d6f6c1c0a11",
+        capabilities: ["chat"]
       }
+    ]),
+  [Address.CLAUDE_START]: () => Response.json(CLAUDE_START_REPLY),
+  [Address.CHATGPT_SESSION]: () =>
+    Response.json({
+      accessToken: "token",
+      account: {
+        id: "account-1"
+      }
+    }),
+  [Address.CHATGPT_VOICES]: () => new Response(CHATGPT_VOICES_REPLY)
+};
 
-      const isGoogleCall = init !== undefined;
-      return isGoogleCall ? fetchGoogle(init.body) : fetchMicrosoft();
+let isSignedIn = true;
+let requests: string[] = [];
+
+function stubServers(changedAnswers: Record<string, () => Response | Promise<Response>> = {}) {
+  const answers = new Map(
+    Object.entries({
+      ...ANSWERS,
+      ...changedAnswers
+    })
+  );
+  vi.stubGlobal("fetch", async (url: string) => {
+    const { host, pathname } = new URL(url);
+    const address = `${host}${pathname}`;
+    requests.push(address);
+    const answer = answers.get(address);
+    if (!answer) {
+      throw new Error(`Unexpected ${address}`);
+    }
+
+    return answer();
+  });
+}
+
+async function keepOldList({ key, voices }: { key: StorageKey; voices: object[] }) {
+  await storage.setItem(key, {
+    version: VOICE_CACHE_VERSION,
+    voices,
+    fetchedAt: Date.now() - TWO_DAYS_MS
+  });
+}
+
+beforeEach(() => {
+  fakeBrowser.reset();
+  isSignedIn = true;
+  requests = [];
+  vi.spyOn(fakeBrowser.cookies, "get").mockImplementation(async () => (isSignedIn ? SESSION_COOKIE : null));
+  stubServers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("what was heard of a voice", () => {
+  it("outlives a newer list", async () => {
+    const { voices } = await loadVoiceList(VoiceProvider.GOOGLE);
+    const [firstVoice, ...otherVoices] = voices;
+    await replaceVoices({
+      provider: VoiceProvider.GOOGLE,
+      voices: [
+        {
+          ...ARIA,
+          ...firstVoice,
+          HeardDescription: "British Accent"
+        },
+        ...otherVoices
+      ]
     });
-    vi.spyOn(fakeBrowser.cookies, "get").mockImplementation(async () => (isSignedIn ? SESSION_COOKIE : null));
+    const renewed = await renewVoiceList(VoiceProvider.GOOGLE);
+    expect(renewed.voices.map(({ HeardDescription }) => HeardDescription)).toEqual([
+      "British Accent",
+      ...otherVoices.map(() => undefined)
+    ]);
   });
+});
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("fetches both lists once, then reads them from the cache", async () => {
-    const expected = {
-      voices: [...CLAUDE_VOICES, ...GOOGLE_VOICES, ARIA],
-      errors: []
-    };
-    expect(await loadVoices()).toEqual(expected);
-    expect(await loadVoices()).toEqual(expected);
-    expect(fetchMicrosoft).toHaveBeenCalledOnce();
-    expect(fetchGoogle).toHaveBeenCalledOnce();
-    expect(Object.fromEntries(fetchGoogle.mock.calls[0]?.[0] ?? [])).toEqual({
-      "f.req": '[[["ehqUIc","[\\"en\\"]",null,"english"],["ehqUIc","[]",null,"every-language"]]]',
-      at: "token"
-    });
-  });
-
-  it("asks Google for nothing while nobody is signed in, and keeps the last list it sent", async () => {
+describe("a fresh list", () => {
+  it("is not used once its account signed out", async () => {
+    await loadVoiceList(VoiceProvider.ANTHROPIC);
     isSignedIn = false;
-    expect((await loadVoices()).voices).toEqual([...CLAUDE_VOICES, ARIA]);
-    await storage.setItem(StorageKey.GOOGLE_VOICES, {
-      voices: GOOGLE_VOICES,
-      fetchedAt: Date.now() - TWO_DAYS_MS
+    expect((await loadVoiceList(VoiceProvider.ANTHROPIC)).status).toBe(VoiceListStatus.SIGNED_OUT);
+  });
+
+  it("is asked for again when renewed", async () => {
+    await loadVoiceList(VoiceProvider.OPENAI);
+    const firstRequests = requests.length;
+    await loadVoiceList(VoiceProvider.OPENAI);
+    expect(requests).toHaveLength(firstRequests);
+    await renewVoiceList(VoiceProvider.OPENAI);
+    expect(requests).toHaveLength(firstRequests * 2);
+  });
+});
+
+describe("loadVoicesAround", () => {
+  it("asks only the company that was chosen, and only once", async () => {
+    expect(await loadVoicesAround(VoiceProvider.GOOGLE)).toEqual(GOOGLE_VOICES);
+    const expectedRequests = [Address.GEMINI_PAGE, Address.GOOGLE_VOICES];
+    expect(requests).toEqual(expectedRequests);
+    await loadVoicesAround(VoiceProvider.GOOGLE);
+    expect(requests).toEqual(expectedRequests);
+  });
+
+  it("adds what is kept of the others", async () => {
+    await loadVoiceList(VoiceProvider.ANTHROPIC);
+    await loadVoiceList(VoiceProvider.OPENAI);
+    expect(await loadVoicesAround(VoiceProvider.MICROSOFT)).toEqual([ARIA, ...CLAUDE_VOICES, ...CHATGPT_VOICES]);
+  });
+
+  it("keeps the others' voices when the chosen one fails", async () => {
+    await loadVoiceList(VoiceProvider.MICROSOFT);
+    stubServers({ [Address.CHATGPT_SESSION]: () => new Response("", { status: 500 }) });
+    expect(await loadVoicesAround(VoiceProvider.OPENAI)).toEqual([ARIA]);
+  });
+});
+
+describe("loadVoiceList", () => {
+  it.each([VoiceProvider.GOOGLE, VoiceProvider.ANTHROPIC, VoiceProvider.OPENAI])(
+    "asks %s for nothing while nobody is signed in",
+    async provider => {
+      isSignedIn = false;
+      expect(await loadVoiceList(provider)).toEqual(SIGNED_OUT_LIST);
+      expect(requests).toEqual([]);
+    }
+  );
+
+  it("keeps an old list after signing out only where its voices still read", async () => {
+    isSignedIn = false;
+    await keepOldList({
+      key: StorageKey.GOOGLE_VOICES,
+      voices: GOOGLE_VOICES
     });
-    expect((await loadVoices()).voices).toEqual([...CLAUDE_VOICES, ...GOOGLE_VOICES, ARIA]);
-    expect(fetchPage).not.toHaveBeenCalled();
+    await keepOldList({
+      key: StorageKey.CLAUDE_VOICES,
+      voices: CLAUDE_VOICES
+    });
+    expect((await loadVoiceList(VoiceProvider.GOOGLE)).voices).toEqual(GOOGLE_VOICES);
+    expect(await loadVoiceList(VoiceProvider.ANTHROPIC)).toEqual(SIGNED_OUT_LIST);
+    expect(await storage.getItem(StorageKey.CLAUDE_VOICES)).toBeNull();
   });
 
   it("replaces a list that is over a day old", async () => {
-    await storage.setItem(StorageKey.GOOGLE_VOICES, {
-      voices: [ARIA],
-      fetchedAt: Date.now() - TWO_DAYS_MS
+    await keepOldList({
+      key: StorageKey.GOOGLE_VOICES,
+      voices: [ARIA]
     });
-    expect((await loadVoices()).voices).toEqual([...CLAUDE_VOICES, ...GOOGLE_VOICES, ARIA]);
+    expect((await loadVoiceList(VoiceProvider.GOOGLE)).voices).toEqual(GOOGLE_VOICES);
   });
 
-  it("keeps the other companies' voices when one fails, and says so", async () => {
-    fetchGoogle.mockResolvedValueOnce(new Response("", { status: 500 }));
-    expect(await loadVoices()).toEqual({
-      voices: [...CLAUDE_VOICES, ARIA],
-      errors: ["Couldn't get Google's voices (500)"]
+  it("tells a failure from being signed out", async () => {
+    stubServers({ [Address.CLAUDE_ORGANIZATIONS]: () => new Response("", { status: 500 }) });
+    expect(await loadVoiceList(VoiceProvider.ANTHROPIC)).toEqual({
+      status: VoiceListStatus.FAILED,
+      voices: [],
+      error: "Claude refused the request (500)"
     });
+  });
+
+  it("gives up on a site that hangs", async () => {
+    vi.useFakeTimers();
+    stubServers({ [Address.GEMINI_PAGE]: () => new Promise<Response>(() => {}) });
+    const list = loadVoiceList(VoiceProvider.GOOGLE);
+    await vi.runAllTimersAsync();
+    expect(await list).toMatchObject({ status: VoiceListStatus.FAILED });
+  });
+
+  it("fetches again over a fresh cache an older version kept", async () => {
+    await storage.setItem(StorageKey.VOICES, {
+      voices: [],
+      fetchedAt: Date.now()
+    });
+    expect((await loadVoiceList(VoiceProvider.MICROSOFT)).voices).toEqual([ARIA]);
   });
 
   it("fetches again over a cache in another shape", async () => {
     await storage.setItem(StorageKey.VOICES, {
+      version: VOICE_CACHE_VERSION,
       voices: [{ ShortName: ARIA.ShortName }],
       fetchedAt: Date.now()
     });
-    expect((await loadVoices()).voices).toContainEqual(ARIA);
-    expect(fetchMicrosoft).toHaveBeenCalledOnce();
+    expect((await loadVoiceList(VoiceProvider.MICROSOFT)).voices).toEqual([ARIA]);
   });
 
-  it("keeps the list when a voice has a gender nobody documented", async () => {
-    fetchMicrosoft.mockResolvedValueOnce(
-      Response.json([
-        {
-          ...ARIA,
-          Gender: "Robot"
-        }
-      ])
-    );
-    expect((await loadVoices()).voices).toContainEqual({
-      ...ARIA,
-      Gender: VoiceGender.UNKNOWN
+  it("keeps a voice with a gender nobody documented and no words about it", async () => {
+    stubServers({
+      [Address.MICROSOFT_VOICES]: () =>
+        Response.json([
+          {
+            ...SERVED_ARIA,
+            Gender: "Robot",
+            VoiceTag: {}
+          }
+        ])
     });
+    const [voice] = (await loadVoiceList(VoiceProvider.MICROSOFT)).voices;
+    expect(voice?.Gender).toBe(VoiceGender.UNKNOWN);
+    expect(voice).not.toHaveProperty("Description");
   });
 });

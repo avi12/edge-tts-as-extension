@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { CLAUDE_VOICES } from "@/lib/claude-tts/voice-list.fixture";
 import { VoiceGender } from "@/lib/edge-tts/voice-list";
 import { GOOGLE_VOICES } from "@/lib/google-tts/voice-list.fixture";
 
-import { detectLanguage, findVoice, getLanguage, pickVoice } from "./language";
+import { detectLanguage, findVoice, findVoiceInUse, getLanguage, pickVoice } from "./language";
 
 const VOICES = [
   ["en-US-AriaNeural", VoiceGender.FEMALE],
@@ -148,12 +149,6 @@ describe("pickVoice", () => {
     ).toBe("google-Orbit");
     expect(
       pick({
-        locale: "he",
-        preferredVoice: "google-Glow"
-      })
-    ).toBe("google-Dipper");
-    expect(
-      pick({
         locale: "en",
         preferredVoice: "he-IL-AvriNeural"
       })
@@ -174,5 +169,21 @@ describe("pickVoice", () => {
         preferredVoice: "en-US-AriaNeural"
       })
     ).toBe("en-US-AriaNeural");
+  });
+});
+
+describe("findVoiceInUse", () => {
+  it.each([
+    ["claude-Airy", ["he-IL"], "claude-Airy"],
+    ["claude-Retired", ["he-IL", "en-US"], "claude-He-a"],
+    ["claude-Retired", ["fr-FR"], "claude-Buttery"],
+    ["chatgpt-Retired", ["en-US"], undefined]
+  ])("reads for %s with %s as %s", (shortName, userLocales, expected) => {
+    const voice = findVoiceInUse({
+      voices: [...voices, ...CLAUDE_VOICES],
+      shortName,
+      userLocales
+    });
+    expect(voice?.ShortName).toBe(expected);
   });
 });

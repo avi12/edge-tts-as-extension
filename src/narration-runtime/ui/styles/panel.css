@@ -126,43 +126,6 @@ output.voice:hover::after {
     font: inherit;
   }
 
-  fieldset {
-    display: flex;
-    flex: none;
-    margin: 0;
-    padding: 0;
-    border: 0 solid var(--narrator-ink);
-    border-inline-end-width: 2px;
-    border-bottom-width: 2px;
-  }
-
-  /* Out of sight, not out of the accessibility tree */
-  legend,
-  [type="radio"] {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    clip-path: inset(50%);
-  }
-
-  label {
-    padding: 6px 10px;
-    cursor: pointer;
-
-    &:has(:checked) {
-      background: var(--narrator-fill);
-      color: var(--narrator-on-fill);
-    }
-
-    &:has(:focus-visible) {
-      outline: 2px solid currentColor;
-      outline-offset: -4px;
-    }
-  }
-
   select {
     flex: 1;
     min-width: 0;
@@ -177,6 +140,12 @@ output.voice:hover::after {
     &:focus-visible {
       outline: 2px solid var(--narrator-ink);
       outline-offset: -4px;
+    }
+
+    /* The company, before the language */
+    &:has(+ select) {
+      flex: none;
+      border-inline-end: 2px solid var(--narrator-ink);
     }
   }
 }

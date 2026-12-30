@@ -173,7 +173,8 @@ export function startNarration({ clips }: NarrationData) {
 
   // The new voice carries on from the word the old one was on, paused if it was paused
   async function changeVoice(voice: string) {
-    listenerVoice.pick(voice);
+    // Never answered on a page without the extension, so it cannot be awaited
+    void listenerVoice.pick(voice).then(render);
     render();
 
     if (!activeCard) {

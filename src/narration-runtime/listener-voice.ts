@@ -59,10 +59,15 @@ export function createListenerVoice() {
     [voices, pickedVoice] = await Promise.all([voiceSource.listVoices(), voiceSource.getVoice()]);
   }
 
-  function pick(voice: string) {
+  // Read back from the extension, which may refuse a voice and offers others once one is picked. Settles only where
+  // something answers
+  async function pick(voice: string) {
     pickedVoice = voice;
-    // Never answered on a page without the extension, so it cannot be awaited
-    void voiceSource.setVoice(voice);
+    await voiceSource.setVoice(voice);
+    const isStillPicked = pickedVoice === voice;
+    if (!host && isStillPicked) {
+      await load();
+    }
   }
 
   // None when the card's embedded recording is the one to play

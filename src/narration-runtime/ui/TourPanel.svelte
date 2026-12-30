@@ -3,8 +3,15 @@
   import type { SpeakingState } from "@/lib/player/player-state";
   import { PlayerStatus } from "@/lib/player/player-vocabulary";
   import { findVoice, getLanguage } from "@/lib/voices/language";
-  import { chooseLanguage, findVoices, isOffered, listLanguages, type VoiceFilter } from "@/lib/voices/voice-browser";
-  import { getShortVoiceLabel, getVoiceLabel, MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
+  import {
+    chooseLanguage,
+    createVoiceDescriber,
+    findVoices,
+    isBrowsedByLanguage,
+    listLanguages,
+    type VoiceFilter
+  } from "@/lib/voices/voice-browser";
+  import { getVoiceDetails, getVoiceName, joinDetails, MULTILINGUAL_MARKER } from "@/lib/voices/voice-names";
   import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
 
   import Icon from "./Icon.svelte";
@@ -75,7 +82,6 @@
       shortName: voice
     })
   );
-  const pickedVoiceLabel = $derived(pickedVoice ? getVoiceLabel(pickedVoice) : voice);
   // One company only where an older extension or an app hands over the voices
   const providers = $derived(
     Object.values(VoiceProvider).filter(provider =>
@@ -87,6 +93,12 @@
       voices,
       provider: filter.provider,
       userLocales
+    })
+  );
+  const describeVoice = $derived(
+    createVoiceDescriber({
+      voices,
+      filter
     })
   );
   const shownVoices = $derived(
@@ -141,13 +153,19 @@
     };
   }
 
-  // The company and language are already on show above the voices that share them
-  function getOptionLabel(option: Voice) {
-    const isShortEnough = isOffered({
-      voice: option,
-      filter
-    });
-    return isShortEnough ? getShortVoiceLabel(option) : getVoiceLabel(option);
+  function getRowDetails(option: Voice) {
+    const { otherProvider, details } = describeVoice(option);
+    return joinDetails([otherProvider, details]);
+  }
+
+  function pickProvider(name: string) {
+    const provider = providers.find(option => option === name);
+    if (provider) {
+      browse({
+        provider,
+        wantedLanguages: [wantedLanguage]
+      });
+    }
   }
 
   async function pickVoice(shortName: string) {
@@ -194,8 +212,15 @@
   }
 </script>
 
-{#snippet labelWithTip({ tipId, label }: { tipId: string; label: string })}
-  {label}<span id={tipId} class="tip" aria-hidden="true" popover="hint">{label}</span>
+<!-- A name can be in any script, and must not reorder the words after it -->
+{#snippet voiceLabel({ name, details }: { name: string; details: string })}
+  <bdi>{name}</bdi>{details && ` · ${details}`}
+{/snippet}
+
+{#snippet labelWithTip({ tipId, name, details }: { tipId: string; name: string; details: string })}
+  {@render voiceLabel({ name, details })}<span id={tipId} class="tip" aria-hidden="true" popover="hint">
+    {@render voiceLabel({ name, details })}
+  </span>
 {/snippet}
 
 <!-- A button that shows an icon instead of a label is named by its hint -->
@@ -240,7 +265,11 @@
         popovertarget={ElementId.VOICE_LIST}
         type="button"
       >
-        {@render labelWithTip({ tipId: ElementId.VOICE_TIP, label: pickedVoiceLabel })}
+        {@render labelWithTip({
+          tipId: ElementId.VOICE_TIP,
+          name: pickedVoice ? getVoiceName(pickedVoice) : voice,
+          details: pickedVoice ? getVoiceDetails(pickedVoice) : ""
+        })}
       </button>
       <div
         bind:this={elVoiceList}
@@ -252,27 +281,19 @@
       >
         <search class="voice-filter">
           {#if providers.length > 1}
-            <fieldset>
-              <legend>Voices by</legend>
+            <select aria-label="Voices by" onchange={e => pickProvider(e.currentTarget.value)} value={filter.provider}>
               {#each providers as provider (provider)}
-                <label>
-                  <input
-                    name="provider"
-                    checked={provider === filter.provider}
-                    onchange={() => browse({ provider, wantedLanguages: [wantedLanguage] })}
-                    type="radio"
-                    value={provider}
-                  />
-                  {provider}
-                </label>
+                <option value={provider}>{provider}</option>
               {/each}
-            </fieldset>
+            </select>
           {/if}
-          <select aria-label="Language" onchange={e => pickLanguage(e.currentTarget.value)} value={filter.language}>
-            {#each languages as option (option.language)}
-              <option value={option.language}>{option.name}</option>
-            {/each}
-          </select>
+          {#if isBrowsedByLanguage(filter.provider)}
+            <select aria-label="Language" onchange={e => pickLanguage(e.currentTarget.value)} value={filter.language}>
+              {#each languages as option (option.language)}
+                <option value={option.language}>{option.name}</option>
+              {/each}
+            </select>
+          {/if}
           <input
             bind:this={elVoiceSearch}
             aria-label="Search voices"
@@ -292,7 +313,7 @@
                 onclick={() => pickVoice(option.ShortName)}
                 type="button"
               >
-                {@render labelWithTip({ tipId, label: getOptionLabel(option) })}
+                {@render labelWithTip({ tipId, name: getVoiceName(option), details: getRowDetails(option) })}
               </button>
             </li>
           {/each}

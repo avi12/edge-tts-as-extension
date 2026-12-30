@@ -33,6 +33,8 @@ export const playerVoiceChangeSchema = z.object({
   voice: voiceNameSchema,
   // The voice list has it, which the player cannot read: an offscreen document has no storage
   serverVoice: voiceNameSchema.optional(),
+  // Why the voice cannot read, found out before the player was asked
+  voiceError: z.string().optional(),
   rate: rateSchema
 });
 

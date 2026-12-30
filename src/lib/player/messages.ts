@@ -1,6 +1,7 @@
 import { defineExtensionMessaging } from "@webext-core/messaging";
 
 import type { Voice } from "@/lib/edge-tts/voice-list";
+import type { VoiceProvider } from "@/lib/voices/voice-provider";
 
 import type { ControlCommand, PlayerSpeakRequest, PlayerVoiceChange, SpeakRequest } from "./message-schemas";
 import type { SpeakingState } from "./player-state";
@@ -21,7 +22,9 @@ export enum SpeechMessage {
   PLAYER_STATE = "player-state",
   LIST_VOICES = "list-voices",
   GET_VOICE = "get-voice",
-  SET_VOICE = "set-voice"
+  SET_VOICE = "set-voice",
+  // The popup is gone once a tab opens, so the background opens it and closes it when the sign-in is done
+  OPEN_SIGN_IN = "open-sign-in"
 }
 
 // Every request is answered with the player's state
@@ -35,6 +38,7 @@ interface SpeechProtocolMap {
   [SpeechMessage.LIST_VOICES](): Voice[];
   [SpeechMessage.GET_VOICE](): string;
   [SpeechMessage.SET_VOICE](voice: string): void;
+  [SpeechMessage.OPEN_SIGN_IN](provider: VoiceProvider): void;
 }
 
 export const speechMessenger = defineExtensionMessaging<SpeechProtocolMap>();

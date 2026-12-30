@@ -2,6 +2,8 @@
 
 export const CLAUDE_HOST = "claude.ai";
 export const CLAUDE_ORIGIN = `https://${CLAUDE_HOST}`;
+// Holds the login of a signed-in browser
+export const SESSION_COOKIE = "sessionKey";
 export const ORGANIZATIONS_URL = `${CLAUDE_ORIGIN}/api/organizations`;
 export const SPEECH_SOCKET_URL = `wss://${CLAUDE_HOST}/api/ws/text_to_speech/text_stream`;
 

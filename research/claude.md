@@ -19,7 +19,7 @@ session's cookies is refused (`403` from outside a browser, `1006` from an exten
 | Parameter | Value |
 | --- | --- |
 | `output_format` | `opus_48000_32` |
-| `voice` | one of five: `buttery` (the page's default), `airy`, `mellow`, `glassy`, `rounded` |
+| `voice` | the `id` of a voice in the list below, e.g. `buttery` (the page's default) |
 | `tts_speed` | `1.00` |
 | `client_platform` | `web_claude_ai` |
 | `speech_backend` | `claudeai-speech` |
@@ -39,7 +39,7 @@ The service answers with binary frames, each one Opus packet, then one text fram
 The packets are 20 ms each (first byte `0x78`: CELT fullband, one frame, mono) and 57 to 94 bytes. A
 MediaSource cannot play bare Opus, so each packet is wrapped in WebM (`webm-opus.ts`).
 
-There are no word timings, so nothing is highlighted while Claude speaks. The limit on how much text one
+There are no word timings, so the extension estimates them (`word-timing.md`). The limit on how much text one
 request takes was not measured.
 
 ## Probed on 2026-12-24 (from a signed-in tab)
@@ -48,7 +48,7 @@ request takes was not measured.
 | --- | --- |
 | the five voices, English | each speaks, 100 to 120 packets for one short sentence |
 | a voice that does not exist (`nope`) | speaks anyway, in a default: the id is never refused |
-| Hebrew, French, German, Russian, Arabic, Japanese, Chinese, with no `language` | all speak, so a voice has no language of its own |
+| Hebrew, French, German, Russian, Arabic, Japanese, Chinese, with no `language` | all speak: the five English voices read other languages too |
 | `language` `he`, `en`, `xx` | no change, `xx` is not refused either |
 | `tts_speed` 0.70, 1.00, 1.50 | speak, the audio shortens as the speed grows |
 | `tts_speed` 0.50, 2.00, 3.00 | no packet, the socket closes with code 1003 |
@@ -61,8 +61,23 @@ Its other text frames are `{"type":"SpeechError","error_code":...,"limit":...}` 
 
 ## The voices in the code
 
-The service has no voice list. The page holds its five names, and keeps the picked one and the speed in
-`localStorage` (`claude-selected-voice`, `claude-voice-speed`), so `claude-voices.ts` holds them too.
+The socket has no voice list, but the page's start-up answer does (measured on 2026-12-29):
+
+`GET /edge-api/bootstrap/<organization uuid>/app_start?statsig_hashing_algorithm=djb2&growthbook_format=sdk&include_system_prompts=false`
+
+The voices are in `org_growthbook.features["3144359428"]`, a feature flag named by the djb2 hash of
+`mobile_deedee_config`. Its value is `defaultValue`, unless one of its `rules` has a `force`. In it,
+`speech_input.supported_languages` is an array of `{code, display_name, voices}`, and a voice is
+`{id, display_name, gender, preview_url}`:
+
+- 54 languages and about 110 voices. English has five: `buttery`, `airy`, `mellow`, `glassy`, `rounded`
+- `en-IN` and `en-GB` repeat the five of `en`, so `voice-list.ts` keeps a voice once, under the first
+- Other languages have their own, e.g. `he-a` and `he-b`, `zh-CN-rouhe` (柔和), `am-c` (ለስላሳ)
+- `gender` is `female` or `male`, and may be missing. Nothing describes how a voice sounds
+
+The answer holds account data too, so only that path is parsed and nothing else is kept. No voice is named
+in the code: signed out, there are no Claude voices. The page keeps the picked voice and the speed in
+`localStorage` (`claude-selected-voice`, `claude-voice-speed`).
 
 ## What an extension page needs
 
@@ -78,19 +93,29 @@ and the match pattern's scheme is literal: `wss://claude.ai/*` for the socket.
 
 ## The narrate CLI
 
-Outside a browser nothing sends the session. `bun run sign-in claude` opens Edge or Chrome on a temporary
-profile at claude.ai's own sign-in, waits until the cookies it holds pass the organization lookup, seals
-them with the User-Agent to the Windows account (DPAPI, `~/.reverse-engineer-edge-tts/`) and deletes the
-profile. `narrate` then puts them on the handshake as headers. Cloudflare may refuse an automated-looking
-window: that is not worked around, and the sign-in then fails.
-ChatGPT has no part in it: it reads out a reply it already holds, by id.
+Outside a browser nothing sends the session, and Cloudflare answers the organization lookup and the voice list
+with its own check (`cf-mitigated: challenge`) to anything but a browser. The speech socket it lets through with
+the session's cookies alone, with no browser `User-Agent` and without `cf_clearance` (measured from Node 26 by the
+ide-code-walkthrough project, 2026-12-29). So a browser opens only to sign in:
+
+1. `bun run sign-in claude` opens Edge or Chrome at claude.ai's own sign-in, in an ordinary window that nothing
+   drives. An extension of ours, loaded into that window alone, closes it once the organization lookup answers.
+   Chrome no longer loads one from the command line, so there the person closes the window
+2. The same profile opens once more out of sight, on `/robots.txt`, to read the cookies, the organization and the
+   voice list. They are sealed to the Windows account (DPAPI)
+3. When `--voice` or a card names a Claude voice, `narrate` uses what was sealed: one socket for each clip, no browser
+
+The profile stays in `~/.reverse-engineer-edge-tts/`, so a sign-in that still holds is read again with no window.
+Running the command again also refreshes the voice list. Deleting that folder signs out. A check by Cloudflare is
+never answered or worked around: the command says what happened and stops.
+ChatGPT has no part in it yet: `narrate` does not speak with its voices.
 Claude sends no word marks, so `narrate` spreads the words over the audio by letter count: enough to time
 a cue, not to highlight.
 
 ## Not confirmed
 
 - Whether the audio was audible was confirmed by ear only on the first reading
-- Whether the sign-in window gets past Cloudflare in the narrate CLI (written, not run end to end)
+- The narrate CLI's sign-in with a real account (each part ran against a stand-in site only)
 - How the five voices sound different, by ear
 - This is a private Anthropic API: it can change or close at any time, and Anthropic's consumer terms forbid
   scripted access

@@ -1,7 +1,5 @@
 import type { SpeechOptions } from "@/lib/edge-tts/client";
 
-import type { ClaudeSession } from "./claude-session";
-import { getClaudeServerVoice } from "./claude-voices";
 import {
   FIRST_ANSWER_TIMEOUT_MS,
   NORMAL_CLOSE_CODE,
@@ -11,7 +9,7 @@ import {
   SpeechParameter
 } from "./constants";
 import { ClientMessageType, encodeClientMessage, parseServerMessage, type ServerMessage } from "./messages";
-import { getOrganizationId } from "./session";
+import { getOrganizationId, SignedOutError } from "./session";
 import { type SpeechSocket, toSpeechSocket } from "./speech-socket";
 import { createWebmOpusMuxer } from "./webm-opus";
 
@@ -21,7 +19,8 @@ const MAX_SERVER_MESSAGE_LENGTH = 200;
 
 interface ClaudeSpeechOptions extends SpeechOptions {
   openSocket?: (url: string) => SpeechSocket;
-  session?: ClaudeSession;
+  // Known already outside a browser, where it cannot be asked for
+  organizationId?: string;
 }
 
 function describeFailure({ message, raw }: { message: ServerMessage | null; raw: string }) {
@@ -36,31 +35,46 @@ function describeFailure({ message, raw }: { message: ServerMessage | null; raw:
   return raw.slice(0, MAX_SERVER_MESSAGE_LENGTH);
 }
 
-function createSpeechUrl({ voice, organizationId }: { voice: string; organizationId: string }) {
+async function askOrganizationId(signal?: AbortSignal) {
+  const lookup = new AbortController();
+  const timeoutId = setTimeout(() => lookup.abort(new Error("Claude didn't answer")), FIRST_ANSWER_TIMEOUT_MS);
+  try {
+    return await getOrganizationId(signal ? AbortSignal.any([signal, lookup.signal]) : lookup.signal);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function createSpeechUrl({ serverVoice, organizationId }: { serverVoice: string; organizationId: string }) {
   const parameters = new URLSearchParams({
     ...SPEECH_PARAMETER_VALUES,
-    [SpeechParameter.VOICE]: getClaudeServerVoice(voice) ?? "",
+    [SpeechParameter.VOICE]: serverVoice,
     [SpeechParameter.SPEED]: NORMAL_SPEED,
     [SpeechParameter.ORGANIZATION]: organizationId
   });
   return `${SPEECH_SOCKET_URL}?${parameters}`;
 }
 
-// Streams one request as WebM, always at normal speed. Claude sends no word timings, so nothing is
-// highlighted while it speaks
+// Streams one request as WebM, always at normal speed. Claude sends no word timings, so the
+// player estimates them from the sound
 export async function synthesizeWithClaude({
   text,
-  voice,
+  serverVoice,
   signal,
   onAudio,
   openSocket = url => toSpeechSocket(new WebSocket(url)),
-  session
+  organizationId: knownOrganizationId
 }: ClaudeSpeechOptions) {
-  const organizationId = await getOrganizationId(session);
+  // The voices only come with a session, so a voice the list doesn't hold means there is none
+  if (!serverVoice) {
+    throw new SignedOutError();
+  }
+
+  const organizationId = knownOrganizationId ?? (await askOrganizationId(signal));
   signal?.throwIfAborted();
   const socket = openSocket(
     createSpeechUrl({
-      voice,
+      serverVoice,
       organizationId
     })
   );

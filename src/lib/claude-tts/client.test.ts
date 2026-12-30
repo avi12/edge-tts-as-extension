@@ -80,12 +80,21 @@ function stubSession() {
   );
 }
 
-function speak({ socket, signal }: { socket: FakeSocket; signal?: AbortSignal }) {
+function speak({
+  socket,
+  signal,
+  serverVoice = "glassy"
+}: {
+  socket: FakeSocket;
+  signal?: AbortSignal;
+  serverVoice?: string;
+}) {
   const urls: string[] = [];
   const audio: Uint8Array[] = [];
   const done = synthesizeWithClaude({
     text: "Hello there",
     voice: "claude-Glassy",
+    serverVoice,
     rate: 1,
     signal,
     onAudio: chunk => audio.push(chunk),
@@ -133,6 +142,16 @@ describe("synthesizeWithClaude", () => {
     expect(audio).toHaveLength(2);
     expect(audio[0]?.[0]).toBe(EBML_FIRST_BYTE);
     expect(socket.isClosed).toBe(true);
+  });
+
+  it("says to sign in when the voice is not in the list", async () => {
+    const { done, urls } = speak({
+      socket: new FakeSocket(),
+      serverVoice: ""
+    });
+
+    await expect(done).rejects.toThrow("Sign in at claude.ai");
+    expect(urls).toHaveLength(0);
   });
 
   it("fails with what the service said when it sends text instead of audio", async () => {

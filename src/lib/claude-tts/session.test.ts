@@ -45,7 +45,7 @@ describe("getOrganizationId", () => {
     await expect(getOrganizationId()).rejects.toThrow(SignedOutError);
   });
 
-  it("says to sign in when no organization chats, or the reply is not what it was", async () => {
+  it("says to sign in when no organization chats", async () => {
     stubOrganizations({
       status: 200,
       body: [
@@ -63,6 +63,14 @@ describe("getOrganizationId", () => {
         organizations: []
       }
     });
-    await expect(getOrganizationId()).rejects.toThrow(SignedOutError);
+    await expect(getOrganizationId()).rejects.toThrow("Claude's account couldn't be read");
+  });
+
+  it("does not take a failure for being signed out", async () => {
+    stubOrganizations({
+      status: 500,
+      body: {}
+    });
+    await expect(getOrganizationId()).rejects.toThrow("Claude refused the request (500)");
   });
 });

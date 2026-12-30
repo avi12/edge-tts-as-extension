@@ -32,12 +32,36 @@ const voiceSchema = z.object({
   FriendlyName: z.string(),
   Locale: localeSchema,
   LocaleName: z.string(),
-  Gender: z.enum(VoiceGender).catch(VoiceGender.UNKNOWN)
+  Gender: z.enum(VoiceGender).catch(VoiceGender.UNKNOWN),
+  // Ours: the service's own words for how the voice sounds, left out where it has none
+  Description: z.string().min(1).optional(),
+  // Ours: what the sound tells of a voice the service has no words for. Empty where it was heard and does not tell
+  HeardDescription: z.string().optional()
 });
 
 export type Voice = z.infer<typeof voiceSchema>;
 
 export const voicesSchema = z.array(voiceSchema);
+
+// VoiceTag is the Read Aloud list's own, and VoicePersonalities the words in it about the sound
+const microsoftVoicesSchema = z.array(
+  voiceSchema
+    .omit({
+      ServerId: true,
+      Description: true,
+      HeardDescription: true
+    })
+    .extend({ VoiceTag: z.object({ VoicePersonalities: z.array(z.string()).default([]) }).optional() })
+    .transform(({ VoiceTag, ...voice }) => {
+      const Description = VoiceTag?.VoicePersonalities.join(", ");
+      return Description
+        ? {
+            ...voice,
+            Description
+          }
+        : voice;
+    })
+);
 
 export async function fetchVoices() {
   const parameters = new URLSearchParams({ [TRUSTED_CLIENT_TOKEN_PARAMETER]: TRUSTED_CLIENT_TOKEN });
@@ -46,5 +70,5 @@ export async function fetchVoices() {
     throw new Error(`Couldn't get the voice list (${response.status})`);
   }
 
-  return voicesSchema.parse(await response.json());
+  return microsoftVoicesSchema.parse(await response.json());
 }

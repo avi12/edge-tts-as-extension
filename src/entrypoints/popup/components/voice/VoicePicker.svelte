@@ -1,54 +1,75 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
-  import { GEMINI_APP_URL } from "@/lib/google-tts/gemini-page";
   import type { Settings } from "@/lib/settings";
-  import { ANY_LANGUAGE, findVoice, getLanguage, isFluent } from "@/lib/voices/language";
+  import { ANY_LANGUAGE, findVoice, findVoiceInUse, getLanguage, isFluent } from "@/lib/voices/language";
+  import { getSignInSite } from "@/lib/voices/sign-in-sites";
   import {
     chooseLanguage,
     chooseVoice,
+    createVoiceDescriber,
     findVoices,
-    isOffered,
+    isBrowsedByLanguage,
     listLanguages,
     searchLanguages,
     type VoiceFilter
   } from "@/lib/voices/voice-browser";
-  import { getRegionName, getVoiceName } from "@/lib/voices/voice-names";
+  import { getVoiceName, joinDetails } from "@/lib/voices/voice-names";
   import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
+  import { type VoiceList, VoiceListStatus } from "@/lib/voices/voices";
 
-  import ProviderSwitch from "./ProviderSwitch.svelte";
+  import ProviderSelect from "./ProviderSelect.svelte";
   import SearchField from "./SearchField.svelte";
 
   const userLocales = navigator.languages;
 
   const {
     voices,
+    voiceLists,
     settings,
     readingVoice,
-    onchange
+    onchange,
+    ondescribe,
+    onprovider,
+    onsignin
   }: {
     voices: Voice[];
+    voiceLists: Record<VoiceProvider, VoiceList>;
     settings: Settings;
     readingVoice: Voice | undefined;
     onchange: (patch: Partial<Settings>) => void;
+    // Finds words for the voices a company has none for, after they are shown
+    ondescribe: (provider: VoiceProvider) => Promise<void>;
+    onprovider: (provider: VoiceProvider) => Promise<void>;
+    onsignin: (provider: VoiceProvider) => Promise<void>;
   } = $props();
 
   // Kept apart from the voice, because a voice for any language does not say which one it was picked for
   let wantedLanguage = $state<string | null>(null);
   let recentVoices: string[] = [];
-  let isGoogleAsked = $state(false);
+  // A company chosen while its voices load, or while it has none to pick. The stored voice stays another's until one can be
+  let askedProvider = $state<VoiceProvider | null>(null);
 
-  const isLoading = $derived(voices.length === 0);
-  const pickedVoice = $derived(
-    findVoice({
+  const storedVoice = $derived(
+    findVoiceInUse({
       voices,
-      shortName: settings.voice
+      shortName: settings.voice,
+      userLocales
     })
   );
-  const provider = $derived(getVoiceProvider(settings.voice));
-  // Google lists its voices to a signed-in account only
-  const isGoogleListed = $derived(voices.some(voice => getVoiceProvider(voice.ShortName) === VoiceProvider.GOOGLE));
-  const isGoogleWanted = $derived(isGoogleAsked || provider === VoiceProvider.GOOGLE);
-  const isGoogleSignInNeeded = $derived(isGoogleWanted && !isGoogleListed && !isLoading);
+  const provider = $derived(askedProvider ?? getVoiceProvider(settings.voice));
+  const pickedVoice = $derived(askedProvider === null ? storedVoice : undefined);
+  const list = $derived(voiceLists[provider]);
+  const hasProviderVoices = $derived(list.voices.length > 0);
+  const emptyText = $derived.by(() => {
+    if (list.status === VoiceListStatus.LOADING) {
+      return "Loading…";
+    }
+
+    return hasProviderVoices ? null : "No voices yet";
+  });
+  // These companies list their voices to a signed-in account only
+  const signInSite = $derived(list.status === VoiceListStatus.SIGNED_OUT ? getSignInSite(provider) : undefined);
+  const isAccountVoiceChanged = $derived(provider === VoiceProvider.OPENAI && hasProviderVoices);
   const languages = $derived(
     listLanguages({
       voices,
@@ -74,12 +95,27 @@
       userLocales
     })
   );
+  const isLanguageShown = $derived(isBrowsedByLanguage(provider));
   const filter = $derived<VoiceFilter>({
     provider,
     language
   });
+  const describeVoice = $derived(
+    createVoiceDescriber({
+      voices,
+      filter
+    })
+  );
+  const pickedLabel = $derived.by(() => {
+    if (pickedVoice) {
+      return joinDetails([getVoiceName(pickedVoice), describeVoice(pickedVoice).details]);
+    }
+
+    return askedProvider === null ? settings.voice : "Pick a voice";
+  });
 
   function pickVoice(voice: string) {
+    askedProvider = null;
     recentVoices = [...new Set([voice, settings.voice, ...recentVoices])];
     onchange({ voice });
   }
@@ -91,16 +127,38 @@
       filter: nextFilter,
       userLocales,
       recentVoices: [settings.voice, ...recentVoices],
-      gender: pickedVoice?.Gender
+      gender: storedVoice?.Gender
     });
     if (voice) {
       pickVoice(voice);
+      return;
     }
+
+    askedProvider = nextFilter.provider;
   }
 
-  function switchProvider(nextProvider: VoiceProvider) {
-    isGoogleAsked = nextProvider === VoiceProvider.GOOGLE;
-    wantedLanguage ??= language;
+  async function switchProvider(nextProvider: VoiceProvider) {
+    if (pickedVoice && isLanguageShown) {
+      wantedLanguage ??= language;
+    }
+
+    askedProvider = nextProvider;
+    await onprovider(nextProvider);
+    const isStillAsked = askedProvider === nextProvider;
+    if (!isStillAsked) {
+      return;
+    }
+
+    // A voice of the company picked before, in a language nobody asked to leave
+    const lastVoice = [settings.voice, ...recentVoices]
+      .filter(voice => getVoiceProvider(voice) === nextProvider)
+      .map(shortName =>
+        findVoice({
+          voices,
+          shortName
+        })
+      )
+      .find(voice => voice !== undefined);
     moveTo({
       provider: nextProvider,
       language: chooseLanguage({
@@ -109,10 +167,11 @@
           provider: nextProvider,
           userLocales
         }),
-        wantedLanguages: [wantedLanguage],
+        wantedLanguages: [wantedLanguage, lastVoice ? getLanguage(lastVoice.Locale) : null],
         userLocales
       })
     });
+    await ondescribe(nextProvider);
   }
 
   function pickLanguage(nextLanguage: string) {
@@ -121,6 +180,18 @@
       provider,
       language: nextLanguage
     });
+  }
+
+  async function signIn(event: MouseEvent) {
+    event.preventDefault();
+    // They may have signed in elsewhere since the list was asked for
+    const askedToSignIn = provider;
+    await switchProvider(askedToSignIn);
+
+    const isStillSignedOut = signInSite !== undefined && provider === askedToSignIn;
+    if (isStillSignedOut) {
+      await onsignin(askedToSignIn);
+    }
   }
 
   function pickFoundVoice(voice: Voice) {
@@ -133,49 +204,55 @@
   }
 </script>
 
-<ProviderSwitch {isLoading} onpick={switchProvider} {provider} />
+<ProviderSelect onpick={switchProvider} {provider} />
 
-{#if isGoogleSignInNeeded}
+{#if signInSite}
   <p class="meta note">
-    <a href={GEMINI_APP_URL} rel="noreferrer" target="_blank">Sign in to Gemini</a> to get Google's voices, then open
-    this again
+    <a href={signInSite.url} onclick={signIn}>Sign in to {signInSite.name}</a> to get its voices, then open this again
   </p>
+{:else if list.error}
+  <p class="meta note">Couldn't load voices: {list.error}</p>
+{:else if isAccountVoiceChanged}
+  <p class="meta note">ChatGPT reads in your account's voice, so reading with one here also sets it in ChatGPT</p>
 {/if}
 
-<search class="fields">
+<search class={["fields", isLanguageShown && "with-language"]}>
+  {#if isLanguageShown}
+    <SearchField
+      {emptyText}
+      find={query => searchLanguages({ languages, query })}
+      getId={option => option.language}
+      label="Language"
+      onpick={option => pickLanguage(option.language)}
+      pickedId={language}
+      pickedLabel={languages.find(option => option.language === language)?.name ?? ""}
+    >
+      {#snippet row(option)}
+        <span>{option.name}</span>
+        {#if option.nativeName !== option.name}
+          <bdi class="meta" lang={option.language}>{option.nativeName}</bdi>
+        {/if}
+        <span class="meta detail">{option.voiceCount} voices</span>
+      {/snippet}
+    </SearchField>
+  {/if}
   <SearchField
-    find={query => searchLanguages({ languages, query })}
-    getId={option => option.language}
-    {isLoading}
-    label="Language"
-    onpick={option => pickLanguage(option.language)}
-    pickedId={language}
-    pickedLabel={languages.find(option => option.language === language)?.name ?? ""}
-  >
-    {#snippet row(option)}
-      <span>{option.name}</span>
-      {#if option.nativeName !== option.name}
-        <bdi class="meta" lang={option.language}>{option.nativeName}</bdi>
-      {/if}
-      <span class="meta detail">{option.voiceCount} voices</span>
-    {/snippet}
-  </SearchField>
-  <SearchField
+    {emptyText}
     find={query => findVoices({ voices, filter, userLocales, query })}
     getId={option => option.ShortName}
-    {isLoading}
     label="Voice"
     onpick={pickFoundVoice}
-    pickedId={settings.voice}
-    pickedLabel={pickedVoice ? `${getVoiceName(pickedVoice)} · ${getRegionName(pickedVoice)}` : settings.voice}
+    pickedId={storedVoice?.ShortName ?? settings.voice}
+    {pickedLabel}
   >
     {#snippet row(option)}
-      <span>{getVoiceName(option)}</span>
-      {#if isOffered({ voice: option, filter })}
-        <span class="meta detail">{getRegionName(option)} · {option.Gender}</span>
-      {:else}
-        <span class="badge detail">{getVoiceProvider(option.ShortName)}</span>
-        <span class="meta elsewhere">{option.LocaleName} · {option.Gender}</span>
+      {const { otherProvider, details } = $derived(describeVoice(option))}
+      <bdi>{getVoiceName(option)}</bdi>
+      {#if otherProvider}
+        <span class="badge detail">{otherProvider}</span>
+      {/if}
+      {#if details}
+        <span class="meta details">{details}</span>
       {/if}
     {/snippet}
   </SearchField>
@@ -192,16 +269,19 @@
 
 {#if readingVoice}
   <p class="meta note">
-    Reading with <strong>{getVoiceName(readingVoice)} · {getVoiceProvider(readingVoice.ShortName)}</strong>
+    Reading with <strong><bdi>{getVoiceName(readingVoice)}</bdi> · {getVoiceProvider(readingVoice.ShortName)}</strong>
   </p>
 {/if}
 
 <style>
   .fields {
     display: grid;
-    grid-template-columns: 2fr 3fr;
     gap: var(--s-2);
     anchor-name: --search-fields;
+
+    &.with-language {
+      grid-template-columns: 2fr 3fr;
+    }
   }
 
   .meta {
@@ -217,7 +297,7 @@
     margin-inline-start: auto;
   }
 
-  .elsewhere {
+  .details {
     flex-basis: 100%;
   }
 

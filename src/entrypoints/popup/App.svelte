@@ -11,14 +11,25 @@
   import TransportControls from "./components/playback/TransportControls.svelte";
   import TextEditor from "./components/TextEditor.svelte";
   import VoicePicker from "./components/voice/VoicePicker.svelte";
-  import { control, popup, speak, startPopup, updateSettings, updateText } from "./popup-state.svelte";
+  import {
+    control,
+    describeVoices,
+    openSignIn,
+    popup,
+    showVoices,
+    speak,
+    startPopup,
+    updateSettings,
+    updateText
+  } from "./popup-state.svelte";
 
   // A page's narration drives the same player, so the read-along pane is only for the popup's own
   // reading - otherwise the text you typed would be replaced by whatever the page is saying
   const isReadingHere = $derived(isReadingStatus(popup.player.status) && popup.player.source === ReadingSource.POPUP);
+  const voices = $derived(Object.values(popup.voiceLists).flatMap(list => list.voices));
   const readingVoice = $derived(
     findVoice({
-      voices: popup.voices,
+      voices,
       shortName: popup.player.voice
     })
   );
@@ -41,7 +52,16 @@
 </section>
 
 <section class="card" aria-label="Voice">
-  <VoicePicker onchange={updateSettings} {readingVoice} settings={popup.settings} voices={popup.voices} />
+  <VoicePicker
+    onchange={updateSettings}
+    ondescribe={describeVoices}
+    onprovider={showVoices}
+    onsignin={openSignIn}
+    {readingVoice}
+    settings={popup.settings}
+    voiceLists={popup.voiceLists}
+    {voices}
+  />
   <RateControl onchange={rate => updateSettings({ rate })} rate={popup.settings.rate} />
 </section>
 

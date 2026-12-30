@@ -23,9 +23,8 @@ body {
 
   &:focus-visible {
     outline: none;
-    box-shadow:
-      var(--cyber-active-ring),
-      inset 0 0 0 2px var(--primary);
+    border-color: var(--primary);
+    box-shadow: var(--cyber-active-ring);
   }
 }
 

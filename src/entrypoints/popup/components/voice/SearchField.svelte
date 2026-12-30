@@ -7,7 +7,7 @@
     label,
     pickedId,
     pickedLabel,
-    isLoading,
+    emptyText,
     find,
     getId,
     onpick,
@@ -16,7 +16,8 @@
     label: string;
     pickedId: string;
     pickedLabel: string;
-    isLoading: boolean;
+    // Said in place of what is picked while there is nothing to pick from
+    emptyText: string | null;
     // What to offer for what was typed, which is nothing at first
     find: (query: string) => Option[];
     getId: (option: Option) => string;
@@ -25,14 +26,14 @@
   } = $props();
   const listId = $props.id();
 
-  // What was typed so far, or null while the list is closed and the field shows what is picked
-  let query = $state<string | null>(null);
+  let isOpen = $state(false);
+  // Null until something is typed, while the field still shows what is picked
+  let typedText = $state<string | null>(null);
   let iActive = $state(0);
 
-  const isOpen = $derived(query !== null);
-  const matches = $derived(query === null ? [] : find(query));
+  const matches = $derived(isOpen ? find(typedText ?? "") : []);
   const activeOption = $derived(matches[iActive]);
-  const shownLabel = $derived(isLoading ? "" : pickedLabel);
+  const shownLabel = $derived(emptyText === null ? pickedLabel : "");
 
   function getOptionId(option: Option) {
     return `${listId}-${getId(option)}`;
@@ -43,7 +44,7 @@
       return;
     }
 
-    query = "";
+    isOpen = true;
     iActive = Math.max(
       matches.findIndex(option => getId(option) === pickedId),
       0
@@ -51,11 +52,13 @@
   }
 
   function close() {
-    query = null;
+    isOpen = false;
+    typedText = null;
   }
 
   function search(text: string) {
-    query = text;
+    isOpen = true;
+    typedText = text;
     iActive = 0;
   }
 
@@ -65,6 +68,11 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    // While an input method composes a word, its keys belong to it
+    if (event.isComposing) {
+      return;
+    }
+
     const isArrow = event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ARROW_UP;
     if (isArrow) {
       event.preventDefault();
@@ -90,8 +98,7 @@
       return;
     }
 
-    // While an input method composes a word, Enter belongs to it
-    const isPicking = event.key === KeyboardKey.ENTER && !event.isComposing && activeOption !== undefined;
+    const isPicking = event.key === KeyboardKey.ENTER && activeOption !== undefined;
     if (isPicking) {
       event.preventDefault();
       pick(activeOption);
@@ -100,9 +107,23 @@
 
   // Selected whole, what is picked gives way to the first letter typed
   function selectPicked(elField: HTMLInputElement) {
-    if (!isOpen) {
+    // Selecting takes the focus along, which is only for the field that has it
+    const isFocused = document.activeElement === elField;
+    const isShowingPicked = typedText === null && shownLabel !== "";
+    if (isFocused && isShowingPicked) {
       elField.select();
     }
+  }
+
+  // A press on selected text would leave a caret in it, and what is typed next would land inside the picked name
+  function onmousedown(event: MouseEvent & { currentTarget: HTMLInputElement }) {
+    if (typedText !== null) {
+      return;
+    }
+
+    event.preventDefault();
+    event.currentTarget.focus();
+    selectPicked(event.currentTarget);
   }
 
   function showList(elList: HTMLElement) {
@@ -126,16 +147,17 @@
       aria-controls={listId}
       aria-expanded={isOpen}
       autocomplete="off"
-      disabled={isLoading}
+      disabled={emptyText !== null}
       onblur={close}
       onclick={open}
       oninput={e => search(e.currentTarget.value)}
       {onkeydown}
-      placeholder={isLoading ? "Loading…" : pickedLabel}
+      {onmousedown}
+      placeholder={emptyText ?? "Type to search"}
       role="combobox"
       spellcheck="false"
       type="text"
-      value={query ?? shownLabel}
+      value={typedText ?? shownLabel}
     />
   </span>
 </label>
@@ -169,7 +191,7 @@
     <!-- Always there while the list is open, because only a change inside it is announced -->
     <output class="meta">
       {#if matches.length === 0}
-        Nothing matches "{query}"
+        Nothing matches "{typedText}"
       {/if}
     </output>
   </div>

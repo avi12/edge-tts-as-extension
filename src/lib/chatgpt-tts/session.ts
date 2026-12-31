@@ -1,3 +1,4 @@
+import { accountFieldSchema } from "@/lib/voices/account-field";
 import { z } from "@/lib/zod";
 
 import { CHATGPT_ORIGIN, ChatGptPath } from "./constants";
@@ -15,7 +16,15 @@ enum HttpStatus {
 // fetch throw an error that quotes it
 const sessionSchema = z.object({
   accessToken: z.string().regex(/^[\w.~+/-]+=*$/),
-  account: z.object({ id: z.string().min(1) })
+  account: z.object({ id: z.string().min(1) }),
+  // Only shown, so a reading goes on without it
+  user: z
+    .object({
+      name: accountFieldSchema,
+      email: accountFieldSchema
+    })
+    .optional()
+    .catch(undefined)
 });
 const signedOutSchema = z.object({ accessToken: z.undefined().optional() });
 

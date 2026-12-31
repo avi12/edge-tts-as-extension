@@ -5,7 +5,7 @@ import { CHAT_CAPABILITY, ORGANIZATIONS_URL } from "./constants";
 // Set by Cloudflare on an answer that is its own check rather than the site's
 // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
 const CHECK_HEADER = "cf-mitigated";
-const SIGNED_OUT_STATUSES = new Set([401, 403]);
+export const SIGNED_OUT_STATUSES = new Set([401, 403]);
 
 // Only what is read. The account's other fields change as Anthropic's settings do
 const organizationsSchema = z.array(

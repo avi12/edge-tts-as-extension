@@ -12,6 +12,14 @@ with JSON, not a Cloudflare check, so no `Origin` rule is needed.
 and `{}` when signed out. The token goes in `Authorization: Bearer` on everything under `/backend-api/`. The
 extension asks for it before each request and never keeps it.
 
+The same answer has the account's `user.email` and `user.name`. `GET /backend-api/me` with the token has the full `name` and `picture`, an
+address on another server (`cdn.auth0.com` for one account) that sends no CORS headers. The popup shows the
+name, or else the address, and the picture.
+
+To switch accounts the site opens `/auth/login?next=%2F%3Faccount_switch%3Dtrue%26account_switch_login%3Dadd_account`.
+Signed in, that reached the login form after some seconds of "Switching accounts", in a visible tab only
+(2026-12-30). The sign-in after it was not tried.
+
 ## The voices
 
 `GET /backend-api/settings/voices` answers with the account's voice and all there are:

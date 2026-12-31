@@ -12,6 +12,13 @@ and the WebM wrapper.
 Only a signed-in account. A signed-out visit goes straight to `/login`, and a connection without the
 session's cookies is refused (`403` from outside a browser, `1006` from an extension page).
 
+`GET /api/account`, with the browser's cookies, has `email_address`, `full_name` and `display_name`, and no picture. The
+popup shows a name, or else the address, with its initials.
+
+To switch accounts the site's code opens `/logout` with `returnTo` set to `/login?from=logout&selectAccount=true`, so it
+signs out first. The login address alone, with either parameter or both, sent a signed-in browser back to `/new`
+(2026-12-30). Signing out through it was not tried.
+
 ## The socket
 
 `wss://claude.ai/api/ws/text_to_speech/text_stream`, with these query parameters:

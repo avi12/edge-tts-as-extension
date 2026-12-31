@@ -8,5 +8,6 @@ export enum StorageKey {
   GOOGLE_VOICES = "local:google-voices",
   CLAUDE_VOICES = "local:claude-voices",
   CHATGPT_VOICES = "local:chatgpt-voices",
-  SIGN_IN_TAB = "local:sign-in-tab"
+  SIGN_IN_TAB = "local:sign-in-tab",
+  ACCOUNTS = "local:accounts"
 }

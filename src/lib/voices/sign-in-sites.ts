@@ -1,5 +1,5 @@
-import { CHATGPT_ORIGIN } from "@/lib/chatgpt-tts/constants";
-import { CLAUDE_ORIGIN } from "@/lib/claude-tts/constants";
+import { CHATGPT_ORIGIN, CHATGPT_SWITCH_ACCOUNT_URL } from "@/lib/chatgpt-tts/constants";
+import { CLAUDE_ORIGIN, CLAUDE_SWITCH_ACCOUNT_URL } from "@/lib/claude-tts/constants";
 import { GEMINI_APP_URL } from "@/lib/google-tts/gemini-page";
 
 import { VoiceProvider } from "./voice-provider";
@@ -7,6 +7,7 @@ import { VoiceProvider } from "./voice-provider";
 interface SignInSite {
   name: string;
   url: string;
+  switchAccountUrl?: string;
 }
 
 // Where each company's session comes from. Microsoft's voices need none
@@ -22,14 +23,16 @@ const SIGN_IN_SITES = new Map<VoiceProvider, SignInSite>([
     VoiceProvider.ANTHROPIC,
     {
       name: "Claude",
-      url: CLAUDE_ORIGIN
+      url: CLAUDE_ORIGIN,
+      switchAccountUrl: CLAUDE_SWITCH_ACCOUNT_URL
     }
   ],
   [
     VoiceProvider.OPENAI,
     {
       name: "ChatGPT",
-      url: CHATGPT_ORIGIN
+      url: CHATGPT_ORIGIN,
+      switchAccountUrl: CHATGPT_SWITCH_ACCOUNT_URL
     }
   ]
 ]);

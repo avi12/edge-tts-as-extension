@@ -5,6 +5,12 @@ export const CLAUDE_ORIGIN = `https://${CLAUDE_HOST}`;
 // Holds the login of a signed-in browser
 export const SESSION_COOKIE = "sessionKey";
 export const ORGANIZATIONS_URL = `${CLAUDE_ORIGIN}/api/organizations`;
+export const ACCOUNT_URL = `${CLAUDE_ORIGIN}/api/account`;
+// The site's own way, read from its code. It holds one account at a time, so it signs out first: its login page sends a
+// signed-in browser straight back
+export const CLAUDE_SWITCH_ACCOUNT_URL = `${CLAUDE_ORIGIN}/logout?${new URLSearchParams({
+  returnTo: "/login?from=logout&selectAccount=true"
+})}`;
 export const SPEECH_SOCKET_URL = `wss://${CLAUDE_HOST}/api/ws/text_to_speech/text_stream`;
 
 // What the page asks for. Opus at 48 kHz and 32 kbps, in packets of 20 ms

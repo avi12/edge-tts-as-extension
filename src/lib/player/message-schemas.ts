@@ -22,6 +22,14 @@ export const speakRequestSchema = z.object({
 
 export type SpeakRequest = z.infer<typeof speakRequestSchema>;
 
+// What the bridge adds to a page's request: the voice the listener picked in that page, which stands in for the
+// popup's there. Kept apart from the voice the page itself asks for, which may not be one of ChatGPT's
+export const bridgeSpeakRequestSchema = speakRequestSchema.extend({
+  pickedVoice: voiceNameSchema.optional().catch(undefined)
+});
+
+export type BridgeSpeakRequest = z.infer<typeof bridgeSpeakRequestSchema>;
+
 // Every command that is not Speak carries no payload of its own
 export const controlCommandSchema = z.enum([Command.STOP, Command.PAUSE, Command.RESUME, Command.GET_STATE]);
 

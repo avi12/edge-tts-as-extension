@@ -31,6 +31,11 @@ export function rememberFrame(sender: Browser.runtime.MessageSender) {
   };
 }
 
+// A worker that forgot the frame takes the asker for it: a page only changes a reading it shows
+export function isReadingFrame({ tab, frameId }: Browser.runtime.MessageSender) {
+  return readingFrame === null || (readingFrame.tabId === tab?.id && readingFrame.frameId === frameId);
+}
+
 export async function relayStateToFrame(state: SpeakingState) {
   if (readingFrame === null) {
     return;

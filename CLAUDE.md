@@ -47,7 +47,8 @@ Also:
 - A text goes to Google only when the listener picked a Google voice, or the page or extension it comes from named one: `pickVoice` never swaps between providers
 - A Claude voice needs the listener signed in at claude.ai: its cookies reach the socket only through a session rule (`background/header-rule.ts`), never stored, logged or sent anywhere else
 - No voice is written in the code, not even as a fallback: each list, with its descriptions, is what the company's server sends, cached for a day (`src/lib/voices/voices.ts`). Only where Google has no words for a voice is its accent told by listening to it (`src/lib/google-tts/accent/`)
-- ChatGPT reads in the account's own voice, so another one changes the account. Only a voice the listener picked in the popup may do that: `reading.ts` drops one a page or an extension asks for, and pages are not offered them
+- ChatGPT reads in the account's own voice, so another one changes the account. Only a voice the listener picked may do that, in the popup or by a real click in a page's panel (`narration-bridge.content.ts` checks it): `reading.ts` drops one a page or an extension asks for by itself
+- A voice picked in a page stays in that page's bridge, never in the settings, and the popup's next voice replaces it. The bridge tells pages by announcing itself again, which old runtimes understand too
 - ChatGPT's access token goes only into the `Authorization` header of the request it was read for, never stored, logged or quoted in an error
 - Google's key is never committed. `wxt.config.ts` reads it from Gemini's public page at build time, as `import.meta.env.GOOGLE_API_KEY`
 - `keys/chrome.pem` signs releases and decides the extension's id. It is gitignored, and `bun run release` refuses to run without it

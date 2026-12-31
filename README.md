@@ -116,7 +116,10 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
   *Switch account* opens the site's own sign-in in a new tab. Claude holds one account at a time, so it signs you out
   first
 - **ChatGPT's voices** - ChatGPT reads in the voice set in your account, so reading with another one from the popup sets
-  it there too, everywhere you use ChatGPT. Pages and other extensions can't do that: they get the voice you picked
+  it there too, everywhere you use ChatGPT, and so does reading with one you clicked in a narrated page's panel. Pages
+  and other extensions can't do that by themselves: they get the voice you picked
+- **In narrated pages** - a page opens with the popup's voice. Its panel offers every company's voices, and one you pick
+  there is for that page only, until you pick another in the popup or reload the page
 - **Only in the extension** - `narrate` records Microsoft's voices, and Claude's after `bun run sign-in claude`
 - **Other extensions** - `chrome.runtime.sendMessage(EXTENSION_ID, { type: 'speak', text, voice?, rate?, isMatchingLanguage? })`;
   also `pause`, `resume`, `stop`, `get-state`. `voice` is a name like `en-US-AriaNeural` or `google-Orbit`

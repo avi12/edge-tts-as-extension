@@ -180,10 +180,6 @@ function createCachedList({
           voices
         });
       }
-    },
-    async readKeptVoices() {
-      const parsed = await readKept();
-      return parsed.success ? parsed.data.voices : [];
     }
   };
 }
@@ -211,14 +207,14 @@ const VOICE_LISTS = {
     sessionCookie: {
       url: CHATGPT_ORIGIN,
       name: CHATGPT_SESSION_COOKIE
+    }
+  })
+};
+
 // What the browser holds of a list, however old, without asking the company: to show until loadVoiceList answers
 export async function restoreVoiceList(provider: VoiceProvider) {
   return VOICE_LISTS[provider].restore();
 }
-
-    }
-  })
-};
 
 // Never rejects: a list that could not be had says why
 export async function loadVoiceList(provider: VoiceProvider) {
@@ -233,13 +229,30 @@ export async function renewVoiceList(provider: VoiceProvider) {
   return VOICE_LISTS[provider].load({ isRenewed: true });
 }
 
-// One company's list, with what is kept of the others', so no site is asked for voices nobody chose to see
+// What is kept of every company's list, so it answers at once. Only the given one's is waited for when nothing is kept
 export async function loadVoicesAround(provider: VoiceProvider) {
   const lists = await Promise.all(
     Object.values(VoiceProvider).map(async option => {
-      const isAsked = option === provider;
-      return isAsked ? (await loadVoiceList(option)).voices : VOICE_LISTS[option].readKeptVoices();
+      const keptList = await restoreVoiceList(option);
+      const isAsked = option === provider && keptList.status === VoiceListStatus.LOADING;
+      return isAsked ? loadVoiceList(option) : keptList;
     })
   );
-  return lists.flat();
+  return lists.flatMap(({ voices }) => voices);
+}
+
+let refreshing: Promise<void> | null = null;
+
+async function refreshOnce() {
+  try {
+    await Promise.all(Object.values(VoiceProvider).map(loadVoiceList));
+  } finally {
+    refreshing = null;
+  }
+}
+
+// Asks only for the lists that are missing or a day old, once for however many pages want them
+export async function refreshVoiceLists() {
+  refreshing ??= refreshOnce();
+  await refreshing;
 }

@@ -13,6 +13,8 @@ import { ensureOffscreen, hasOffscreen } from "./offscreen-document";
 // chosen the first time. Forgotten with the worker, which costs only the locale a page declared - the
 // text's own writing system still speaks for itself
 let readingLocale: string | undefined;
+// The voice it was asked in, when that was not left to the settings
+let readingVoice: string | undefined;
 // Getting ready takes a moment - settings, the voice list, opening the player - and only the newest
 // request may speak after it, a stop included
 let newestRequest = 0;
@@ -82,22 +84,23 @@ async function chooseVoiceAndRate({
 }
 
 // ChatGPT reads in the account's own voice, so another one of its voices is a change to the account. Only the
-// listener makes it, in the popup: from a page or an extension the voice they picked stays
-function getAllowedVoice({
-  requestedVoice,
-  pickedVoice,
-  source
-}: {
-  requestedVoice: string | undefined;
-  pickedVoice: string;
-  source: ReadingSource;
-}) {
+// listener makes it: when a page or an extension asks for one by itself, the voice they picked stays
+function getAllowedVoice({ requestedVoice, source }: { requestedVoice: string | undefined; source: ReadingSource }) {
   const isAccountVoice = requestedVoice !== undefined && getVoiceProvider(requestedVoice) === VoiceProvider.OPENAI;
   const isAskedByOthers = source !== ReadingSource.POPUP;
-  return isAccountVoice && isAskedByOthers ? pickedVoice : (requestedVoice ?? pickedVoice);
+  return isAccountVoice && isAskedByOthers ? undefined : requestedVoice;
 }
 
-export async function speak({ request, source }: { request: SpeakRequest; source: ReadingSource }) {
+export async function speak({
+  request,
+  source,
+  pickedVoice
+}: {
+  request: SpeakRequest;
+  source: ReadingSource;
+  // Picked by the listener in the page that asks, in place of the popup's
+  pickedVoice?: string;
+}) {
   const text = request.text.trim();
   if (!text) {
     return IDLE_STATE;
@@ -106,6 +109,12 @@ export async function speak({ request, source }: { request: SpeakRequest; source
   newestRequest += 1;
   const thisRequest = newestRequest;
   readingLocale = request.locale;
+  const askedVoice =
+    getAllowedVoice({
+      requestedVoice: request.voice,
+      source
+    }) ?? pickedVoice;
+  readingVoice = askedVoice;
 
   const savedSettings = await readSettings();
   const [voiceAndRate] = await Promise.all([
@@ -113,11 +122,7 @@ export async function speak({ request, source }: { request: SpeakRequest; source
       text,
       locale: request.locale,
       settings: {
-        voice: getAllowedVoice({
-          requestedVoice: request.voice,
-          pickedVoice: savedSettings.voice,
-          source
-        }),
+        voice: askedVoice ?? savedSettings.voice,
         rate: request.rate ?? savedSettings.rate,
         isMatchingLanguage: request.isMatchingLanguage ?? savedSettings.isMatchingLanguage
       },
@@ -147,9 +152,8 @@ export async function control(command: ControlCommand) {
   return isPlayerOpen ? speechMessenger.sendMessage(SpeechMessage.PLAYER_CONTROL, command) : IDLE_STATE;
 }
 
-// A voice or a speed picked while something is reading belongs to that reading too, not only to the
-// next one - the player carries it on from the word it has reached
-export async function applySettingsToReading() {
+// The player carries the reading on from the word it has reached
+async function respeak() {
   newestChange += 1;
   const thisChange = newestChange;
   const currentRequest = newestRequest;
@@ -162,7 +166,10 @@ export async function applySettingsToReading() {
   const voiceAndRate = await chooseVoiceAndRate({
     text,
     locale: readingLocale,
-    settings,
+    settings: {
+      ...settings,
+      voice: readingVoice ?? settings.voice
+    },
     source
   });
   const isSuperseded = thisChange !== newestChange || currentRequest !== newestRequest;
@@ -171,4 +178,25 @@ export async function applySettingsToReading() {
   }
 
   await speechMessenger.sendMessage(SpeechMessage.PLAYER_RESPEAK, voiceAndRate);
+}
+
+// A voice or a speed picked while something is reading belongs to that reading too, not only to the next one. The
+// popup's newest voice wins over one a page or an extension asked for, and a new speed leaves theirs alone
+export async function applySettingsToReading({ isVoiceChanged }: { isVoiceChanged: boolean }) {
+  if (isVoiceChanged) {
+    readingVoice = undefined;
+  }
+
+  await respeak();
+}
+
+// A voice picked in the page that is being read
+export async function changeReadingVoice(voice: string) {
+  const { source } = await control(Command.GET_STATE);
+  if (source !== ReadingSource.PAGE) {
+    return;
+  }
+
+  readingVoice = voice;
+  await respeak();
 }

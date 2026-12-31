@@ -5,6 +5,7 @@ import { DEFAULT_RATE } from "@/lib/edge-tts/ssml";
 
 import { rateSchema, voiceNameSchema } from "./speech-fields";
 import { StorageKey } from "./storage-key";
+import { isVoiceChanged } from "./voices/voice-change";
 import { z } from "./zod";
 
 // Each field falls back on its own, so settings stored before a field existed still load. Two of the
@@ -53,6 +54,13 @@ export async function saveSettings(value: Settings) {
 // Fires wherever the settings were changed from, which is how a reading already in progress hears
 // about a voice picked in the popup. The callback may be async: storage listeners are a platform
 // boundary that awaits nothing, so the awaiting ends here
-export function watchSettings(onChange: () => Promise<void>) {
-  return settingsItem.watch(onChange);
+export function watchSettings(onChange: (change: { isVoiceChanged: boolean }) => Promise<void>) {
+  return settingsItem.watch((settings, oldSettings) =>
+    onChange({
+      isVoiceChanged: isVoiceChanged({
+        settings,
+        oldSettings
+      })
+    })
+  );
 }

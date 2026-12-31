@@ -3,7 +3,7 @@ import { defineExtensionMessaging } from "@webext-core/messaging";
 import type { Voice } from "@/lib/edge-tts/voice-list";
 import type { VoiceProvider } from "@/lib/voices/voice-provider";
 
-import type { ControlCommand, PlayerSpeakRequest, PlayerVoiceChange, SpeakRequest } from "./message-schemas";
+import type { BridgeSpeakRequest, ControlCommand, PlayerSpeakRequest, PlayerVoiceChange } from "./message-schemas";
 import type { SpeakingState } from "./player-state";
 
 // One runtime bus carries both halves of the extension, and the message type is the routing: the
@@ -29,7 +29,7 @@ export enum SpeechMessage {
 
 // Every request is answered with the player's state
 interface SpeechProtocolMap {
-  [SpeechMessage.SPEAK](request: SpeakRequest): SpeakingState;
+  [SpeechMessage.SPEAK](request: BridgeSpeakRequest): SpeakingState;
   [SpeechMessage.CONTROL](command: ControlCommand): SpeakingState;
   [SpeechMessage.PLAYER_SPEAK](request: PlayerSpeakRequest): SpeakingState;
   [SpeechMessage.PLAYER_RESPEAK](change: PlayerVoiceChange): SpeakingState;
@@ -37,7 +37,8 @@ interface SpeechProtocolMap {
   [SpeechMessage.PLAYER_STATE](state: SpeakingState): void;
   [SpeechMessage.LIST_VOICES](): Voice[];
   [SpeechMessage.GET_VOICE](): string;
-  [SpeechMessage.SET_VOICE](voice: string): void;
+  // For the page that asks, not the popup. Answers whether the voice is one it can have
+  [SpeechMessage.SET_VOICE](voice: string): boolean;
   [SpeechMessage.OPEN_SIGN_IN](provider: VoiceProvider): void;
 }
 

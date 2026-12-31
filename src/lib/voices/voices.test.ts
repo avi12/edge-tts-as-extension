@@ -221,6 +221,25 @@ describe("loadVoicesAround", () => {
     expect(await loadVoicesAround(VoiceProvider.MICROSOFT)).toEqual([ARIA, ...CLAUDE_VOICES, ...CHATGPT_VOICES]);
   });
 
+  it("answers with an old list without asking anybody", async () => {
+    await keepOldList({
+      key: StorageKey.GOOGLE_VOICES,
+      voices: GOOGLE_VOICES
+    });
+    expect(await loadVoicesAround(VoiceProvider.GOOGLE)).toEqual(GOOGLE_VOICES);
+    expect(requests).toEqual([]);
+  });
+
+  it("leaves out companies whose account signed out", async () => {
+    await loadVoiceList(VoiceProvider.MICROSOFT);
+    await loadVoiceList(VoiceProvider.ANTHROPIC);
+    await loadVoiceList(VoiceProvider.OPENAI);
+    isSignedIn = false;
+    requests = [];
+    expect(await loadVoicesAround(VoiceProvider.OPENAI)).toEqual([ARIA]);
+    expect(requests).toEqual([]);
+  });
+
   it("keeps the others' voices when the chosen one fails", async () => {
     await loadVoiceList(VoiceProvider.MICROSOFT);
     stubServers({ [Address.CHATGPT_SESSION]: () => new Response("", { status: 500 }) });

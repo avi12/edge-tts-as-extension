@@ -1,17 +1,16 @@
-import { controlCommandSchema, speakRequestSchema } from "@/lib/player/message-schemas";
+import { bridgeSpeakRequestSchema, controlCommandSchema, speakRequestSchema } from "@/lib/player/message-schemas";
 import { SpeechMessage, speechMessenger } from "@/lib/player/messages";
 import { speakingStateSchema } from "@/lib/player/player-state";
 import { Command, IDLE_STATE, ReadingSource } from "@/lib/player/player-vocabulary";
-import { readSettings, saveSettings, watchSettings } from "@/lib/settings";
+import { readSettings, watchSettings } from "@/lib/settings";
 import { voiceNameSchema } from "@/lib/speech-fields";
-import { findVoice } from "@/lib/voices/language";
-import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
-import { loadVoicesAround } from "@/lib/voices/voices";
+import { VoiceProvider } from "@/lib/voices/voice-provider";
 import { z } from "@/lib/zod";
 
 import { installHeaderRule, watchClaudeCookies } from "./header-rule";
-import { applySettingsToReading, control, speak } from "./reading";
-import { relayStateToFrame, rememberFrame } from "./reading-frame";
+import { isPageVoice, listPageVoices } from "./page-voices";
+import { applySettingsToReading, changeReadingVoice, control, speak } from "./reading";
+import { isReadingFrame, relayStateToFrame, rememberFrame } from "./reading-frame";
 import { openSignIn, watchSignInTab } from "./sign-in-tab";
 
 // Another extension asks in the shape the README documents, not in the messenger's envelope
@@ -20,20 +19,11 @@ const externalRequestSchema = z.discriminatedUnion("type", [
   z.object({ type: controlCommandSchema })
 ]);
 
-// What a page may offer. Picking one of ChatGPT's voices changes the listener's account, which is for the popup
-async function loadPageVoices() {
-  const { voice: pickedVoice } = await readSettings();
-  const voices = await loadVoicesAround(getVoiceProvider(pickedVoice));
-  return voices.filter(
-    ({ ShortName }) => ShortName === pickedVoice || getVoiceProvider(ShortName) !== VoiceProvider.OPENAI
-  );
-}
-
 export default defineBackground(async () => {
   // A narrated page reaches these two through the bridge content script, so what it asks for is page data
   speechMessenger.onMessage(SpeechMessage.SPEAK, ({ data, sender }) => {
     rememberFrame(sender);
-    const parsed = speakRequestSchema.safeParse(data);
+    const parsed = bridgeSpeakRequestSchema.safeParse(data);
     if (!parsed.success) {
       return IDLE_STATE;
     }
@@ -41,6 +31,7 @@ export default defineBackground(async () => {
     const isOwnPage = sender.url?.startsWith(browser.runtime.getURL("/")) ?? false;
     return speak({
       request: parsed.data,
+      pickedVoice: parsed.data.pickedVoice,
       // A page's request comes with the page's own address, which a missing tab would not tell: a page framed in a
       // side panel has none either
       source: isOwnPage ? ReadingSource.POPUP : ReadingSource.PAGE
@@ -54,22 +45,17 @@ export default defineBackground(async () => {
   speechMessenger.onMessage(SpeechMessage.PLAYER_STATE, ({ data }) =>
     relayStateToFrame(speakingStateSchema.parse(data))
   );
-  speechMessenger.onMessage(SpeechMessage.LIST_VOICES, loadPageVoices);
+  speechMessenger.onMessage(SpeechMessage.LIST_VOICES, listPageVoices);
   speechMessenger.onMessage(SpeechMessage.GET_VOICE, async () => (await readSettings()).voice);
-  speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data }) => {
+  speechMessenger.onMessage(SpeechMessage.SET_VOICE, async ({ data, sender }) => {
     const voice = voiceNameSchema.parse(data);
-    const isKnownVoice = Boolean(
-      findVoice({
-        voices: await loadPageVoices(),
-        shortName: voice
-      })
-    );
-    if (isKnownVoice) {
-      await saveSettings({
-        ...(await readSettings()),
-        voice
-      });
+    const isKnownVoice = await isPageVoice(voice);
+    const isReadingChanged = isKnownVoice && isReadingFrame(sender);
+    if (isReadingChanged) {
+      await changeReadingVoice(voice);
     }
+
+    return isKnownVoice;
   });
 
   speechMessenger.onMessage(SpeechMessage.OPEN_SIGN_IN, ({ data }) => openSignIn(z.enum(VoiceProvider).parse(data)));

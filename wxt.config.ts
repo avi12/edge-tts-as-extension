@@ -29,6 +29,11 @@ export default defineConfig({
     };
   },
   manifest: {
+    // An account's picture is on another server, which has no CORS headers. This loads it without that server's cookies
+    // https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy
+    cross_origin_embedder_policy: {
+      value: "credentialless"
+    },
     // Our store listing copy
     name: "Edge Read Aloud",
     description: "Read any text aloud with the online voices of Microsoft Edge, Google Gemini, Claude and ChatGPT",

@@ -14,8 +14,11 @@
   import {
     control,
     describeVoices,
+    forgetAccount,
     openSignIn,
     popup,
+    refetchVoices,
+    refreshAccount,
     showVoices,
     speak,
     startPopup,
@@ -53,10 +56,14 @@
 
 <section class="card" aria-label="Voice">
   <VoicePicker
+    accounts={popup.accounts}
+    onaccount={refreshAccount}
     onchange={updateSettings}
     ondescribe={describeVoices}
     onprovider={showVoices}
+    onrefetch={refetchVoices}
     onsignin={openSignIn}
+    onswitchaccount={forgetAccount}
     {readingVoice}
     settings={popup.settings}
     voiceLists={popup.voiceLists}

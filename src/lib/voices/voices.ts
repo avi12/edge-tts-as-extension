@@ -110,7 +110,7 @@ function createCachedList({
     return voiceCacheSchema.safeParse(await cache.getValue());
   }
 
-  // A renewed list is asked for again even while the kept one is fresh
+  // A renewed list is asked for again even while the kept one is fresh, and tells when it could not be had
   async function load({ isRenewed = false } = {}) {
     const parsed = await readKept();
     const keptVoices = parsed.success ? parsed.data.voices : null;
@@ -136,16 +136,23 @@ function createCachedList({
       }
     } catch (error) {
       // The list last fetched outlives its day for as long as the service gives no newer one
-      return keptVoices
-        ? createLoadedList(keptVoices)
-        : createVoiceList({
-            status: VoiceListStatus.FAILED,
-            error: getErrorMessage(error)
-          });
+      if (keptVoices && !isRenewed) {
+        return createLoadedList(keptVoices);
+      }
+
+      return createVoiceList({
+        status: keptVoices ? VoiceListStatus.LOADED : VoiceListStatus.FAILED,
+        voices: keptVoices ?? [],
+        error: getErrorMessage(error)
+      });
     }
 
     if (keptVoices && !sessionCookie) {
-      return createLoadedList(keptVoices);
+      return createVoiceList({
+        status: VoiceListStatus.LOADED,
+        voices: keptVoices,
+        error: isRenewed ? "you're signed out" : undefined
+      });
     }
 
     await cache.removeValue();
@@ -154,6 +161,17 @@ function createCachedList({
 
   return {
     load,
+    async restore() {
+      const isSignedOut = sessionCookie !== undefined && !(await hasSessionCookie(sessionCookie));
+      if (isSignedOut) {
+        return createVoiceList({ status: VoiceListStatus.SIGNED_OUT });
+      }
+
+      const parsed = await readKept();
+      return parsed.success
+        ? createLoadedList(parsed.data.voices)
+        : createVoiceList({ status: VoiceListStatus.LOADING });
+    },
     async replaceVoices(voices: Voice[]) {
       const parsed = await readKept();
       if (parsed.success) {
@@ -193,6 +211,11 @@ const VOICE_LISTS = {
     sessionCookie: {
       url: CHATGPT_ORIGIN,
       name: CHATGPT_SESSION_COOKIE
+// What the browser holds of a list, however old, without asking the company: to show until loadVoiceList answers
+export async function restoreVoiceList(provider: VoiceProvider) {
+  return VOICE_LISTS[provider].restore();
+}
+
     }
   })
 };

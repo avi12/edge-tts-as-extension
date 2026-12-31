@@ -14,6 +14,7 @@ import {
   loadVoicesAround,
   renewVoiceList,
   replaceVoices,
+  restoreVoiceList,
   VOICE_CACHE_VERSION,
   VoiceListStatus
 } from "./voices";
@@ -168,6 +169,40 @@ describe("a fresh list", () => {
     expect(requests).toHaveLength(firstRequests);
     await renewVoiceList(VoiceProvider.OPENAI);
     expect(requests).toHaveLength(firstRequests * 2);
+  });
+});
+
+describe("a renewed list", () => {
+  it("says why it is still the one from before", async () => {
+    await loadVoiceList(VoiceProvider.ANTHROPIC);
+    stubServers({ [Address.CLAUDE_ORGANIZATIONS]: () => new Response("", { status: 500 }) });
+    const list = await renewVoiceList(VoiceProvider.ANTHROPIC);
+    expect(list.voices).toEqual(CLAUDE_VOICES);
+    expect(list.error).toBe("Claude refused the request (500)");
+  });
+
+  it("is gone when the session ended though its cookie stayed", async () => {
+    await loadVoiceList(VoiceProvider.ANTHROPIC);
+    stubServers({ [Address.CLAUDE_ORGANIZATIONS]: () => new Response("", { status: 401 }) });
+    expect(await renewVoiceList(VoiceProvider.ANTHROPIC)).toEqual(SIGNED_OUT_LIST);
+  });
+});
+
+describe("restoreVoiceList", () => {
+  it("gives an old list without asking anybody", async () => {
+    await keepOldList({
+      key: StorageKey.CLAUDE_VOICES,
+      voices: CLAUDE_VOICES
+    });
+    expect((await restoreVoiceList(VoiceProvider.ANTHROPIC)).voices).toEqual(CLAUDE_VOICES);
+    expect((await restoreVoiceList(VoiceProvider.OPENAI)).status).toBe(VoiceListStatus.LOADING);
+    expect(requests).toEqual([]);
+  });
+
+  it("gives none once its account signed out", async () => {
+    await loadVoiceList(VoiceProvider.OPENAI);
+    isSignedIn = false;
+    expect(await restoreVoiceList(VoiceProvider.OPENAI)).toEqual(SIGNED_OUT_LIST);
   });
 });
 

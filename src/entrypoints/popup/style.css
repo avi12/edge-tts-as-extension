@@ -73,3 +73,34 @@ input {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The tooltip is beside what it explains, not in it: a button's chamfer would cut it off */
+.with-tooltip {
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  inset-block-start: calc(100% + var(--s-1));
+  inset-inline-end: 0;
+  z-index: 1;
+  visibility: hidden;
+  width: max-content;
+  max-width: 240px;
+  padding: var(--s-1) var(--s-2);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font: 12px/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+  opacity: 0%;
+  pointer-events: none;
+
+  .with-tooltip:is(:hover, :has(:focus-visible)) > & {
+    visibility: visible;
+    opacity: 100%;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--dur-short) var(--ease-emph) 300ms;
+    }
+  }
+}

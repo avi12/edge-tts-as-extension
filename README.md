@@ -105,10 +105,16 @@ bun run dev            # opens a Chrome with the extension and hot swaps every s
   text gets a Hebrew voice), keeping your voice for text it already speaks. A swap stays with the same company
 - **Where the voices come from** - each company's own server, with its own words about each voice. Google has none for
   Polaris, Flare and Glow, so the popup listens to them once to tell their accent. A list is asked
-  for when you choose its company, and again once it is a day old. Searching covers the companies chosen so far.
+  for when you choose its company, and again once it is a day old. ChatGPT's
+  is also checked each time the popup opens, as it tells which voice the account has. The kept ones show right away,
+  and the arrow beside the company refetches them. Searching covers every company with a kept list.
   Google, Claude and ChatGPT list theirs to a signed-in account, so be signed in to gemini.google.com, claude.ai or
   chatgpt.com in the same browser. There is no other sign-in, and the tab the popup opens for it closes once
   the voices are in. Google's voices keep reading after you sign out
+- **Signed in as** - for Claude and ChatGPT the popup shows whose account reads. The name and the picture's address are
+  kept in this browser so it opens with them, and asked for again each time.
+  *Switch account* opens the site's own sign-in in a new tab. Claude holds one account at a time, so it signs you out
+  first
 - **ChatGPT's voices** - ChatGPT reads in the voice set in your account, so reading with another one from the popup sets
   it there too, everywhere you use ChatGPT. Pages and other extensions can't do that: they get the voice you picked
 - **Only in the extension** - `narrate` records Microsoft's voices, and Claude's after `bun run sign-in claude`

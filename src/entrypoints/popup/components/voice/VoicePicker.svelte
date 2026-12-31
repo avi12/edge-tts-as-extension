@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Voice } from "@/lib/edge-tts/voice-list";
   import type { Settings } from "@/lib/settings";
+  import type { Accounts } from "@/lib/voices/account";
   import { ANY_LANGUAGE, findVoice, findVoiceInUse, getLanguage, isFluent } from "@/lib/voices/language";
   import { getSignInSite } from "@/lib/voices/sign-in-sites";
   import {
@@ -17,30 +18,41 @@
   import { getVoiceProvider, VoiceProvider } from "@/lib/voices/voice-provider";
   import { type VoiceList, VoiceListStatus } from "@/lib/voices/voices";
 
+  import AccountRow from "./AccountRow.svelte";
   import ProviderSelect from "./ProviderSelect.svelte";
+  import RefetchButton from "./RefetchButton.svelte";
   import SearchField from "./SearchField.svelte";
 
   const userLocales = navigator.languages;
 
   const {
+    accounts,
     voices,
     voiceLists,
     settings,
     readingVoice,
+    onaccount,
     onchange,
     ondescribe,
     onprovider,
-    onsignin
+    onrefetch,
+    onsignin,
+    onswitchaccount
   }: {
+    accounts: Accounts;
     voices: Voice[];
     voiceLists: Record<VoiceProvider, VoiceList>;
     settings: Settings;
     readingVoice: Voice | undefined;
+    // Asks the company whose account it is, as the row is shown
+    onaccount: (provider: VoiceProvider) => Promise<void>;
     onchange: (patch: Partial<Settings>) => void;
     // Finds words for the voices a company has none for, after they are shown
     ondescribe: (provider: VoiceProvider) => Promise<void>;
     onprovider: (provider: VoiceProvider) => Promise<void>;
+    onrefetch: (provider: VoiceProvider) => Promise<void>;
     onsignin: (provider: VoiceProvider) => Promise<void>;
+    onswitchaccount: (provider: VoiceProvider) => Promise<void>;
   } = $props();
 
   // Kept apart from the voice, because a voice for any language does not say which one it was picked for
@@ -48,6 +60,7 @@
   let recentVoices: string[] = [];
   // A company chosen while its voices load, or while it has none to pick. The stored voice stays another's until one can be
   let askedProvider = $state<VoiceProvider | null>(null);
+  let loadingProvider = $state<VoiceProvider | null>(null);
 
   const storedVoice = $derived(
     findVoiceInUse({
@@ -69,7 +82,11 @@
   });
   // These companies list their voices to a signed-in account only
   const signInSite = $derived(list.status === VoiceListStatus.SIGNED_OUT ? getSignInSite(provider) : undefined);
-  const isAccountVoiceChanged = $derived(provider === VoiceProvider.OPENAI && hasProviderVoices);
+  // Shown while the voices still load, so nobody waits for them to see whose account it is
+  const switchAccountUrl = $derived(
+    list.status === VoiceListStatus.SIGNED_OUT ? undefined : getSignInSite(provider)?.switchAccountUrl
+  );
+  const isAccountVoiceChanged = $derived(provider === VoiceProvider.OPENAI);
   const languages = $derived(
     listLanguages({
       voices,
@@ -111,7 +128,7 @@
       return joinDetails([getVoiceName(pickedVoice), describeVoice(pickedVoice).details]);
     }
 
-    return askedProvider === null ? settings.voice : "Pick a voice";
+    return loadingProvider === provider ? "Loading…" : "Pick a voice";
   });
 
   function pickVoice(voice: string) {
@@ -143,7 +160,13 @@
     }
 
     askedProvider = nextProvider;
+    loadingProvider = nextProvider;
     await onprovider(nextProvider);
+
+    if (loadingProvider === nextProvider) {
+      loadingProvider = null;
+    }
+
     const isStillAsked = askedProvider === nextProvider;
     if (!isStillAsked) {
       return;
@@ -172,6 +195,16 @@
       })
     });
     await ondescribe(nextProvider);
+  }
+
+  async function refetch() {
+    const refetchedProvider = provider;
+    await onrefetch(refetchedProvider);
+
+    // There may be a voice to land on now
+    if (askedProvider === refetchedProvider) {
+      await switchProvider(refetchedProvider);
+    }
   }
 
   function pickLanguage(nextLanguage: string) {
@@ -204,12 +237,30 @@
   }
 </script>
 
-<ProviderSelect onpick={switchProvider} {provider} />
+<div class="provider">
+  <ProviderSelect onpick={switchProvider} {provider} />
+  {#key provider}
+    <RefetchButton onrefetch={refetch} />
+  {/key}
+</div>
+
+{#if switchAccountUrl}
+  {#key provider}
+    <AccountRow
+      account={accounts[provider]}
+      onshow={() => onaccount(provider)}
+      onswitch={() => onswitchaccount(provider)}
+      {switchAccountUrl}
+    />
+  {/key}
+{/if}
 
 {#if signInSite}
   <p class="meta note">
     <a href={signInSite.url} onclick={signIn}>Sign in to {signInSite.name}</a> to get its voices, then open this again
   </p>
+{:else if list.error && hasProviderVoices}
+  <p class="meta note">Couldn't refetch voices, so these are the ones from before: {list.error}</p>
 {:else if list.error}
   <p class="meta note">Couldn't load voices: {list.error}</p>
 {:else if isAccountVoiceChanged}
@@ -274,6 +325,13 @@
 {/if}
 
 <style>
+  .provider {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--s-2);
+    align-items: end;
+  }
+
   .fields {
     display: grid;
     gap: var(--s-2);

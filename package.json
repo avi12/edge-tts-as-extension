@@ -1,6 +1,6 @@
 {
   "name": "edge-tts-as-extension",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Read any text aloud with the online voices of Microsoft Edge, Google Gemini, Claude and ChatGPT, in Chrome",
   "license": "Apache-2.0",
